@@ -45,7 +45,7 @@ namespace DogSC.Replica {
     status.Text=stage+" · "+(fraction*100).ToString("0")+"% · 已用 "+UI.Time(elapsed)+estimate;
    }));
    try{await Task.Run(()=>StudioRenderer.Export(doc,output,outputHeight,outputFps,report,job.Token,null,settings));
-    done=true;completedOutput=output;status.Text="已导出到 "+output;start.Content="完成";cancel.Content="打开文件夹";progress.Value=100;}
+    done=true;completedOutput=output;support.Visibility=Visibility.Visible;status.Text="已导出到 "+output;start.Content="完成";cancel.Content="打开文件夹";progress.Value=100;}
    catch(OperationCanceledException){status.Text="已取消；项目和原始素材已保留。";cancel.Content="取消";}
    catch(Exception ex){status.Text="导出失败";cancel.Content="取消";AppDialogs.Notice(this,"导出失败",ex.Message);}
    finally{cancellation.Dispose();cancellation=null;start.IsEnabled=true;panel.IsEnabled=!done;cancel.IsEnabled=true;if(closeAfterCancel)Close();}

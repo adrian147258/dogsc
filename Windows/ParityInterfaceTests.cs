@@ -82,7 +82,7 @@ namespace DogSC.Replica {
             DialogTestDriver.Click(start);
             var watch=Stopwatch.StartNew();
             while(cancellation!=null&&watch.Elapsed.TotalSeconds<60)await Task.Delay(50);
-            if(!done||!File.Exists(Path.Combine(folder,"audio-trial.m4a")))throw new Exception("M4A failed");
+            if(!done||!support.IsVisible||!File.Exists(Path.Combine(folder,"audio-trial.m4a")))throw new Exception("M4A failed");
         }
     }
 }

@@ -21,10 +21,12 @@ namespace DogSC.Replica {
  }
  sealed class AppDialogWindow:Window {
   public string Result;public readonly TextBox Input;public readonly Dictionary<string,Button> Actions=new Dictionary<string,Button>();
+  readonly StackPanel content;
+  internal void InsertBeforeActions(UIElement element){content.Children.Insert(content.Children.Count-1,element);}
   public AppDialogWindow(Window owner,string title,string message,DialogAction[] actions,string item=null,string input=null){
    Owner=owner;Title=title;Width=440;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;ShowInTaskbar=false;WindowStartupLocation=owner==null?WindowStartupLocation.CenterScreen:WindowStartupLocation.CenterOwner;FontSize=13;
    if(owner!=null){Resources=owner.Resources;FontFamily=owner.FontFamily;Topmost=owner.Topmost;}UI.Chrome(this,24);UI.Role(this,Control.BackgroundProperty,"Panel");UI.Role(this,Control.ForegroundProperty,"Ink");
-   var content=new StackPanel {Margin=new Thickness(26)};var card=new Border {CornerRadius=new CornerRadius(24),BorderThickness=new Thickness(.75),Child=content};UI.Role(card,Border.BackgroundProperty,"Panel");UI.Role(card,Border.BorderBrushProperty,"Line");Content=card;
+   content=new StackPanel {Margin=new Thickness(26)};var card=new Border {CornerRadius=new CornerRadius(24),BorderThickness=new Thickness(.75),Child=content};UI.Role(card,Border.BackgroundProperty,"Panel");UI.Role(card,Border.BorderBrushProperty,"Line");Content=card;
    var header=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,20)};var symbol=new Border {Width=46,Height=46,CornerRadius=new CornerRadius(14),Child=UI.Icon(input!=null?"pencil":item!=null?"folder":"info",21)};UI.Role(symbol,Border.BackgroundProperty,"Well");header.Children.Add(symbol);var heading=UI.Text(title,19);heading.FontWeight=FontWeights.SemiBold;heading.Margin=new Thickness(13,0,0,0);heading.VerticalAlignment=VerticalAlignment.Center;header.Children.Add(heading);content.Children.Add(header);header.MouseLeftButtonDown+=(s,e)=>{if(!UI.InteractiveSource(e.OriginalSource as DependencyObject))try{DragMove();}catch{}};
    if(!string.IsNullOrEmpty(message)){var body=UI.Text(message,13,"#858A8E");body.LineHeight=21;var scroll=new ScrollViewer {Content=body,MaxHeight=180,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Margin=new Thickness(0,0,0,20)};scroll.SetResourceReference(StyleProperty,"SlimScrollViewer");content.Children.Add(scroll);}
    if(!string.IsNullOrEmpty(item)){var row=new Border {CornerRadius=new CornerRadius(12),Padding=new Thickness(14),Margin=new Thickness(0,0,0,20),Child=UI.Text(item,14)};UI.Role(row,Border.BackgroundProperty,"Well");content.Children.Add(row);}
