@@ -110,7 +110,7 @@ namespace DogSC.Replica {
         // rounded corners using a transparent hole in the same GDI+ scene as preview.
         static bool StaticScene(EditDocument doc, int width, int height, string work, out string extra, out string graph) {
             extra = graph = "";
-            if (doc.Cuts.Count != 1 || doc.Style.Opening > 0 || doc.Overlays.Count != 0 ||
+            if (doc.Camera.Active || doc.Cuts.Count != 1 || doc.Style.Opening > 0 || doc.Overlays.Count != 0 ||
                 doc.ScreenMotions.Count != 0 || doc.Zooms.Any(z=>!z.Automatic || doc.Style.AutoZoom) ||
                 (doc.IndependentCursor && doc.Pointer.Count != 0 && doc.Cursor.Asset != "hidden")) return false;
             var layout = SceneLayout.Make(doc, width, height, new Pose());
@@ -214,6 +214,7 @@ namespace DogSC.Replica {
             using (var motion = new MotionEvaluator(doc))
             using (var writer = Media.Start("ffmpeg",args,false))
             using (token.Register(()=>Kill(writer))) {
+                motion.RenderToken = token;
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 var errors = writer.StandardError.ReadToEndAsync();

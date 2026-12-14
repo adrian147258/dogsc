@@ -47,7 +47,7 @@ namespace DogSC.Replica {
             payload = EditDocument.Serializer().Serialize(effect);
         }
 
-        static string Family(OverlayClip clip) { return clip.Kind=="sticker" ? "sticker" : "soften"; }
+        static string Family(OverlayClip clip) { return clip.Kind=="camera" ? "camera" : clip.Kind=="sticker" ? "sticker" : "soften"; }
 
         public bool CanApply(object target) {
             return (target is Zoom && Kind=="zoom") || (target is ScreenMotionClip && Kind=="screen") ||
@@ -57,6 +57,7 @@ namespace DogSC.Replica {
         // Check fit before creating an undo entry. Seven logical pixels is the
         // tolerance used in EditorEffectTransfer. Both clip edges can snap.
         public double Placement(EditDocument d,double proposed,double tolerance) {
+            if (Kind=="camera" && string.IsNullOrEmpty(d.Camera.Source))throw new InvalidOperationException("请先导入摄像头素材。");
             var spans=new List<Tuple<double,double>>();
             if (Kind=="zoom") spans.AddRange(d.Zooms.Select(z=>Tuple.Create(z.Start,z.End)));
             else if (Kind=="screen") spans.AddRange(d.ScreenMotions.Select(c=>Tuple.Create(c.Start,c.End)));
@@ -65,7 +66,7 @@ namespace DogSC.Replica {
             var near=candidates.Where(t=>Math.Abs(t-proposed)<=tolerance).OrderBy(t=>Math.Abs(t-proposed));
             double start=near.Concat(new[]{proposed}).First();
             if (start < -1e-6 || start+duration>d.Length+1e-6 || duration<=0 ||
-                ((Kind=="zoom" || Kind=="screen") && spans.Any(s=>start<s.Item2-1e-6 && start+duration>s.Item1+1e-6)))
+                ((Kind=="zoom" || Kind=="screen" || Kind=="camera") && spans.Any(s=>start<s.Item2-1e-6 && start+duration>s.Item1+1e-6)))
                 throw new InvalidOperationException("此处空间不足，请移动到空白位置粘贴。");
             return Math.Max(0,start);
         }

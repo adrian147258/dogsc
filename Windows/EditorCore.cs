@@ -28,6 +28,7 @@ namespace DogSC.Replica {
  public class EditDocument {
   public string Format="dogsc-windows-editor"; public int Version=2; public string Name="未命名项目";
   public string Source; public int Width; public int Height; public double Duration; public bool Audio;public double FrameRate=30;
+  public CameraLayout Camera=new CameraLayout();
   public Appearance Style=new Appearance(); public List<Cut> Cuts=new List<Cut>();public bool IndependentCursor=false;public CursorSettings Cursor=new CursorSettings();public List<OverlayClip> Overlays=new List<OverlayClip>();
   public List<RecordingMarker> Markers=new List<RecordingMarker>();
   public List<PointerSample> Pointer=new List<PointerSample>(); public List<Zoom> Zooms=new List<Zoom>();
@@ -38,7 +39,7 @@ namespace DogSC.Replica {
   // Copy editable state without JSON/base64 round-trips on the dispatcher.
   public EditDocument RenderSnapshot() {
    var result=(EditDocument)MemberwiseClone();
-   result.Style=Style.Copy();result.Cursor=Cursor.Copy();
+   result.Camera=Camera.Copy();result.Style=Style.Copy();result.Cursor=Cursor.Copy();
    result.Cuts=Cuts.Select(c=>c.Copy()).ToList();
    result.Zooms=Zooms.Select(z=>z.Copy()).ToList();
    result.ScreenBase=ScreenBase==null?null:ScreenBase.Copy();
@@ -61,7 +62,7 @@ namespace DogSC.Replica {
    double[] values={Style.Padding,Style.Radius,Style.Shadow,Style.Border,Style.Scale,Style.X,Style.Y,Style.Volume,Style.ZoomScale,Style.Opening};
    if(values.Any(v=>!Finite(v)))throw new Exception("画面参数无效。");
    Style.Padding=Clamp(Style.Padding,0,180);Style.Radius=Clamp(Style.Radius,0,80);Style.Scale=Clamp(Style.Scale,.5,1.5);Style.X=Clamp(Style.X,0,1);Style.Y=Clamp(Style.Y,0,1);Style.Volume=Clamp(Style.Volume,0,1);Style.ZoomScale=Clamp(Style.ZoomScale,1,3);
-   RecordingMarker.Validate(this);EffectModels.Validate(this);ScreenMotionModels.Validate(this);
+   if(Camera==null)Camera=new CameraLayout();Camera.Validate();RecordingMarker.Validate(this);EffectModels.Validate(this);ScreenMotionModels.Validate(this);
   }
   public static bool Finite(double n) {return !double.IsNaN(n)&&!double.IsInfinity(n);}
   public static double Clamp(double n,double lo,double hi) {return Math.Max(lo,Math.Min(hi,n));}
@@ -180,7 +181,7 @@ namespace DogSC.Replica {
     using(var cg=Graphics.FromImage(card)){cg.Clear(Color.Transparent);cg.TranslateTransform(-bounds.X,-bounds.Y);cg.InterpolationMode=g.InterpolationMode;cg.SmoothingMode=g.SmoothingMode;DrawScreen(cg,frame,doc,motion,time,width,height,pose,layout);using(var mask=Round(layout.Frame,layout.Radius)){cg.SetClip(mask);EffectRenderer.Spotlights(cg,doc,time,layout,pose,width,height);}}
     using(var projected=projection.Warp(card,bounds,width,height))g.DrawImageUnscaled(projected,0,0);
    }
-   }EffectRenderer.Backdrop(g,canvas,doc,time,width,height);EffectRenderer.Stickers(g,doc,motion,time,width,height);
+   }doc.Camera.Draw(g,motion,doc,time,width,height);EffectRenderer.Backdrop(g,canvas,doc,time,width,height);EffectRenderer.Stickers(g,doc,motion,time,width,height);
   }
   static void DrawScreen(Graphics g,Bitmap frame,EditDocument doc,MotionEvaluator motion,double time,int width,int height,Pose pose,SceneLayout layout,ShadowCache shadowCache=null) {
    var a=doc.Style;float unit=Math.Min(width,height)/720f;

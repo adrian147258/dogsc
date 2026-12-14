@@ -72,24 +72,28 @@ namespace DogSC.Replica {
   void UpdateMemoButton(){memoButton.Background=UI.Brush(studio.Memo.Visible?"#D6F2E6":"#FFFFFF");memoButton.ToolTip=studio.Memo.Visible?"收起备忘录":"打开备忘录";}
   string RecordFolder(){string path=Updates.RecordingFolder;Directory.CreateDirectory(path);return path;}
   void SelectMode(string name){int previous=Math.Max(0,sources.SelectedIndex);mode=name;sources.Items.Clear();sources.DisplayMemberPath="";target=IntPtr.Zero;
+   cameraButton.IsEnabled=name!="设备";
+   UI.Orb(cameraButton,"camera",cameraDevice!=null&&name!="设备");
+   if(name=="设备"){UpdateRecordingModes();LoadDeviceSources();return;}
    if(name=="窗口"){EnumWindows((handle,state)=>{if(!IsWindowVisible(handle))return true;var text=new StringBuilder(512);GetWindowText(handle,text,512);string title=text.ToString();if(!string.IsNullOrWhiteSpace(title)&&!title.StartsWith("DogSC"))sources.Items.Add(new WindowSource {Handle=handle,Title=title});return true;},IntPtr.Zero);}
    else {foreach(var screen in System.Windows.Forms.Screen.AllScreens)sources.Items.Add(screen.DeviceName+" · "+screen.Bounds.Width+" × "+screen.Bounds.Height);}
    if(sources.Items.Count>0)sources.SelectedIndex=Math.Min(previous,sources.Items.Count-1);if(name=="区域"){studio.Memo.SuspendSelection();Hide();try{using(var selection=new RegionSelector(System.Windows.Forms.Screen.AllScreens[Math.Min(previous,System.Windows.Forms.Screen.AllScreens.Length-1)].Bounds)){if(selection.ShowDialog()==System.Windows.Forms.DialogResult.OK){area=selection.Selection;state.Text="录制区域 "+area.Width+" × "+area.Height;}else mode="显示器";}}finally{Show();studio.Memo.ResumeSelection(this);}}UpdateRecordingModes();
   }
-  async void Microphone(){state.Text="正在查找麦克风…";try{string text=await Task.Run(()=>{using(var p=Media.Start("ffmpeg","-hide_banner -list_devices true -f dshow -i dummy",false)){var result=p.StandardError.ReadToEnd();p.WaitForExit();return result;}});var menu=UI.PopupMenu(this,mic);var off=new MenuItem {Header="关闭麦克风",IsCheckable=true,IsChecked=microphone==null};off.Click+=(s,e)=>{microphone=null;UI.Orb(mic,"mic",false);mic.ToolTip="麦克风已关闭";};menu.Items.Add(off);foreach(string line in text.Split('\n')){if(!line.Contains("(audio)"))continue;int begin=line.IndexOf('"'),end=line.LastIndexOf('"');if(begin<0||end<=begin)continue;string name=line.Substring(begin+1,end-begin-1);var item=new MenuItem {Header=name,IsCheckable=true,IsChecked=microphone==name};item.Click+=(s,e)=>{microphone=name;UI.Orb(mic,"mic",true);mic.ToolTip=name;};menu.Items.Add(item);}if(menu.Items.Count==1)state.Text="未找到可用的 DirectShow 麦克风。";else state.Text="请选择麦克风";menu.PlacementTarget=mic;menu.IsOpen=true;}catch(Exception ex){state.Text=ex.Message;}}
   async void ToggleRecording(){if(busy)return;if(take!=null){await Stop();return;}busy=true;start.IsEnabled=false;options.IsEnabled=false;sources.IsEnabled=false;frameRates.IsEnabled=false;
    try{
-    recordingFailure=null;stopTask=null;Media.Tool("ffmpeg");Media.Tool("ffprobe");string input="desktop";
-    if(mode=="窗口"){var window=sources.SelectedItem as WindowSource;if(window==null)throw new Exception("请选择一个窗口。");target=window.Handle;RECT r;if(!GetClientRect(target,out r))throw new Exception("选定窗口已关闭。");Native.Point p=new Native.Point();ClientToScreen(target,ref p);area=new D.Rectangle(p.X,p.Y,r.Right-r.Left,r.Bottom-r.Top);input="hwnd="+target.ToInt64();}
+    recordingFailure=null;stopTask=null;Media.Tool("ffmpeg");Media.Tool("ffprobe");string device=mode=="设备"?sources.SelectedItem as string:null;
+    if(mode=="设备"&&device==null)throw new Exception("请选择视频设备。");
+    if(mode=="窗口"){var window=sources.SelectedItem as WindowSource;if(window==null)throw new Exception("请选择一个窗口。");target=window.Handle;RECT r;if(!GetClientRect(target,out r))throw new Exception("选定窗口已关闭。");Native.Point p=new Native.Point();ClientToScreen(target,ref p);area=new D.Rectangle(p.X,p.Y,r.Right-r.Left,r.Bottom-r.Top);}
+    else if(device!=null)area=new D.Rectangle(0,0,16,16);
     else if(mode!="区域")area=System.Windows.Forms.Screen.AllScreens[Math.Max(0,sources.SelectedIndex)].Bounds;
     area.Width-=area.Width%2;area.Height-=area.Height%2;if(area.Width<16||area.Height<16)throw new Exception("录制范围过小。");
     var folder=Path.Combine(RecordFolder(),DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,6));Directory.CreateDirectory(folder);sourcePath=Path.Combine(folder,"source.mp4");points=new List<PointerSample>();markers.Clear();markButton.Content="◆ 标记";
     await studio.SuspendForRecording();var warmup=CaptureEngine.Prewarm();Owner=null;studio.Window.Hide();for(int seconds=3;seconds>0;seconds--){state.Text=seconds+" 秒后开始录制";await Task.Delay(1000);}await warmup;
-    studio.Memo.BeginCapture();take=new RecordingTake(target,area,CaptureRate,microphone,sourcePath);await take.Resume(message=>state.Text=message);timer.Interval=TimeSpan.FromMilliseconds(1000.0/Math.Min(60,CaptureRate));BeginSegment();state.ToolTip=take.Backend;start.Content=UI.IconLabel("stop","停止录制",12);start.Background=UI.Brush("#DE5E57");
+    studio.Memo.BeginCapture();take=new RecordingTake(target,area,CaptureRate,microphone,sourcePath,device==null?cameraDevice:null,recordSystem,device);await take.Resume(message=>state.Text=message);timer.Interval=TimeSpan.FromMilliseconds(1000.0/Math.Min(60,CaptureRate));BeginSegment();state.ToolTip=take.Backend;start.Content=UI.IconLabel("stop","停止录制",12);start.Background=UI.Brush("#DE5E57");
    }catch(Exception ex){recordingFailure=ex;StopPointerSampling();if(take!=null)take.Dispose();take=null;capture=null;captureSession=null;studio.ResumeAfterRecording();studio.Window.Show();Owner=studio.Window;studio.Memo.EndCapture(this);state.Text="录制未启动";if(!testingCapture)AppDialogs.Notice(this,"录制启动失败",ex.Message);options.IsEnabled=true;sources.IsEnabled=true;frameRates.IsEnabled=true;}finally{busy=false;start.IsEnabled=true;UpdatePauseButton();}
   }
-  async void Sample(){if(capture==null)return;if(capture.HasExited){await Stop();return;}
-   CheckPointerSampling();
+  async void Sample(){if(capture==null)return;if(capture.HasExited||take.AudioFailed){await Stop();return;}
+   if(mode!="设备")CheckPointerSampling();
    if(take.Seconds-lastStatus>=.25){lastStatus=take.Seconds;state.Text="●  "+UI.Time(lastStatus)+" · "+CaptureRate+" FPS · "+(captureSession.HardwareEncoding?"显卡编码":"CPU 编码");}
   }
   public async Task VerifyCapture(int rate=60){testingCapture=true;frameRates.SelectedItem=rate;
@@ -100,7 +104,9 @@ namespace DogSC.Replica {
   }
   Task Stop(){if(stopTask!=null)return stopTask;if(take==null||busy)return Task.FromResult(false);stopTask=StopCore();return stopTask;}
   async Task StopCore(){var stoppedTake=take;busy=true;timer.Stop();StopPointerSampling();start.IsEnabled=false;UpdatePauseButton();state.Text="正在保存素材…";
-   try{bool active=!take.IsPaused;await take.Finish();if(active)CommitPointerSegment();capture=null;captureSession=null;take=null;studio.ResumeAfterRecording(false);studio.Memo.EndCapture(this);Hide();studio.Window.Show();studio.Window.Activate();await studio.Recorded(sourcePath,points,markers);busy=false;Close();}
+   try{bool active=!take.IsPaused;await take.Finish();if(active)CommitPointerSegment();capture=null;captureSession=null;take=null;studio.ResumeAfterRecording(false);studio.Memo.EndCapture(this);Hide();studio.Window.Show();studio.Window.Activate();await studio.Recorded(sourcePath,points,markers,stoppedTake.CameraFile,mode!="设备");
+    if(stoppedTake.Warning!=null&&!testingCapture)AppDialogs.Notice(studio.Window,"画面已保存",stoppedTake.Warning);
+    busy=false;Close();}
    catch(Exception ex){recordingFailure=ex;capture=null;captureSession=null;take=null;studio.Memo.EndCapture(this);state.Text="保存失败 · 素材和诊断已保留";state.ToolTip=Path.GetDirectoryName(sourcePath);File.WriteAllText(Path.Combine(Path.GetDirectoryName(sourcePath),"capture-save-error.txt"),ex.ToString());if(!testingCapture)AppDialogs.Notice(this,"保存录制失败",ex.Message+"\n素材目录："+Path.GetDirectoryName(sourcePath));options.IsEnabled=true;sources.IsEnabled=true;frameRates.IsEnabled=true;start.Content=UI.IconLabel("record","开始录制",12);start.Background=UI.Brush("#343638");}
    finally{stoppedTake.Dispose();studio.ResumeAfterRecording();if(!studio.Window.IsVisible)studio.Window.Show();busy=false;start.IsEnabled=true;UpdatePauseButton();}
   }

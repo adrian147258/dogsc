@@ -50,13 +50,18 @@ namespace DogSC.Replica {
    return pose;
   }
   public IEnumerable<PointerSample> RecentClicks(double time,double duration){double t=time-doc.Cursor.TimeOffset;int lo=0,hi=clicks.Length;while(lo<hi){int mid=(lo+hi)/2;if(clicks[mid].Time<=t-duration)lo=mid+1;else hi=mid;}for(int i=lo;i<clicks.Length&&clicks[i].Time<=t;i++)yield return clicks[i];}
-  public void Dispose(){foreach(var image in images.Values)image.Dispose();images.Clear();}
+  public void Dispose(){if(cameraReader!=null)cameraReader.Dispose();foreach(var image in images.Values)image.Dispose();images.Clear();}
  }
  static class EffectModels {
   public static void Validate(EditDocument doc){if(doc.Cursor==null)doc.Cursor=new CursorSettings();if(doc.Overlays==null)doc.Overlays=new List<OverlayClip>();var c=doc.Cursor;
    double[] values={c.Size,c.IdleDelay,c.ClickOpacity,c.ClickScale,c.Smoothing,c.TimeOffset,c.TiltStrength};if(values.Any(v=>!EditDocument.Finite(v)))throw new Exception("光标设置无效");
    c.Size=EditDocument.Clamp(c.Size,.25,6);c.IdleDelay=EditDocument.Clamp(c.IdleDelay,.2,8);c.ClickOpacity=EditDocument.Clamp(c.ClickOpacity,.05,1);c.ClickScale=EditDocument.Clamp(c.ClickScale,.4,3);c.Smoothing=EditDocument.Clamp(c.Smoothing,0,1);c.TimeOffset=EditDocument.Clamp(c.TimeOffset,-2,2);c.TiltStrength=EditDocument.Clamp(c.TiltStrength,2,4);
    var ids=new HashSet<string>();foreach(var o in doc.Overlays){if(o==null||string.IsNullOrEmpty(o.Id)||!ids.Add(o.Id))throw new Exception("效果片段标识无效");double[] numbers={o.Start,o.End,o.X,o.Y,o.Width,o.Height,o.Intensity,o.Dimming,o.Corner,o.Rotation,o.Opacity,o.Border,o.Shadow,o.ShadowRadius,o.ShadowX,o.ShadowY,o.Enter,o.Exit,o.BackdropBlur};if(numbers.Any(v=>!EditDocument.Finite(v))||o.Start<0||o.End<=o.Start||o.End>doc.Length+.01)throw new Exception("效果片段范围或参数无效");
+    if(o.Kind=="camera"){
+     if(string.IsNullOrEmpty(doc.Camera.Source))throw new Exception("摄像运动缺少视频素材。");
+     o.Width=EditDocument.Clamp(o.Width,.05,1);o.X=EditDocument.Clamp(o.X,0,1);o.Y=EditDocument.Clamp(o.Y,0,1);
+     o.Corner=EditDocument.Clamp(o.Corner,0,.5);o.Opacity=EditDocument.Clamp(o.Opacity,0,1);o.Enter=EditDocument.Clamp(o.Enter,0,2);o.Exit=EditDocument.Clamp(o.Exit,0,2);continue;
+    }
     if(o.Kind!="sticker"&&o.Kind!="blur"&&o.Kind!="spotlight")throw new Exception("未知效果类型");o.Width=EditDocument.Clamp(o.Width,o.Kind=="sticker"?.02:.01,o.Kind=="sticker"?1.5:1);o.Height=EditDocument.Clamp(o.Height,.01,1);o.X=EditDocument.Clamp(o.X,0,o.Kind=="sticker"?1:1-o.Width);o.Y=EditDocument.Clamp(o.Y,0,o.Kind=="sticker"?1:1-o.Height);o.Opacity=EditDocument.Clamp(o.Opacity,0,1);o.Intensity=EditDocument.Clamp(o.Intensity,0,1);o.Dimming=EditDocument.Clamp(o.Dimming,0,.75);o.Corner=EditDocument.Clamp(o.Corner,0,o.Kind=="sticker"?160:.5);o.Border=EditDocument.Clamp(o.Border,0,40);o.Shadow=EditDocument.Clamp(o.Shadow,0,1);o.ShadowRadius=EditDocument.Clamp(o.ShadowRadius,0,80);o.BackdropBlur=EditDocument.Clamp(o.BackdropBlur,0,60);o.Enter=EditDocument.Clamp(o.Enter,0,2);o.Exit=EditDocument.Clamp(o.Exit,0,2);if(o.Kind=="sticker"&&(o.ImageWidth<1||o.ImageHeight<1||string.IsNullOrEmpty(o.ImageData)))throw new Exception("贴图缺少图片");
    }
   }

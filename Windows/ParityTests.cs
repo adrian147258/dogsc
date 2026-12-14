@@ -10,6 +10,55 @@ namespace DogSC.Replica {
         static void Check(bool ok,string message) {
             if (!ok) throw new Exception(message);
         }
+        static void AssertTone(byte[] samples,double hz) {
+            double real=0,imag=0;
+            for(int i=0;i<samples.Length/2;i++){
+                double angle=2*Math.PI*hz*i/48000;
+                short sample=BitConverter.ToInt16(samples,i*2);
+                real+=sample*Math.Cos(angle);imag+=sample*Math.Sin(angle);
+            }
+            Check(Math.Sqrt(real*real+imag*imag)>samples.Length*50,"Missing mixed frequency "+hz);
+        }
+
+        static void CheckMedia(EditDocument doc,string folder) {
+            var files=new[]{Path.Combine(folder,"first.mp4"),Path.Combine(folder,"second.mp4")};
+            for(int i=0;i<files.Length;i++) {
+                string cmd="-v error -f lavfi -i color=black:s=320x180:r=30:d=1"+
+                    " -f lavfi -i sine=frequency=440:sample_rate=48000:duration=1"+
+                    " -f lavfi -i color="+(i==0?"red":"blue")+":s=160x120:r=30:d=1"+
+                    " -map 0:v -map 1:a -c:v libx264 -preset ultrafast -c:a aac "+Media.Q(files[i])+
+                    RecordingMedia.CameraOutput(files[i],2);
+                StudioMedia.Run(cmd,CancellationToken.None);
+            }
+            string camera=Path.Combine(folder,"camera.mp4");
+            RecordingMedia.CameraJoin(files,new[]{1d,1d},camera);
+            StudioMedia.Run("-v error -f lavfi -i sine=frequency=880:sample_rate=48000:duration=1.25 -c:a aac "+
+                Media.Q(files[0]+".system.m4a"),CancellationToken.None);
+            string mix=RecordingMedia.Mix(files[0],true,.25,1);
+            string pcm=Path.Combine(folder,"mixed.pcm");
+            StudioMedia.Run("-v error -i "+Media.Q(mix)+" -vn -ac 1 -ar 48000 -f s16le "+Media.Q(pcm),CancellationToken.None);
+            byte[] samples=File.ReadAllBytes(pcm);
+            Check(samples.Length>=94000&&samples.Length<=99000,"Mixed audio duration");
+            AssertTone(samples,440);AssertTone(samples,880);
+            doc.Camera.Source=camera;doc.Camera.X=doc.Camera.Y=.5;
+            doc.Cuts=new List<Cut>{new Cut{Start=1,End=2,Speed=2},new Cut{Start=0,End=1}};
+            var movement=new OverlayClip {Kind="camera",Start=0,End=.4,Width=.4,X=.5,Y=.5,Corner=.5,Transition="smooth"};
+            doc.Overlays.Add(movement);
+            var copy=new EffectClipboard(movement);
+            int n=copy.Paste(doc,copy.Placement(doc,.4,.01),null);
+            Check(doc.Overlays[n].Kind=="camera"&&doc.Overlays[n].Id!=movement.Id,"Camera motion paste");
+            string video=Path.Combine(folder,"camera-edited.mp4");
+            var restored=EditDocument.Deserialize(doc.Serialize());
+            StudioRenderer.Export(restored,video,180,30,(x,s)=>{},CancellationToken.None);
+            foreach(double t in new[]{.2,.9}) {
+                using(var data=new MemoryStream(StudioMedia.Frame(video,t,320)))
+                using(var image=new System.Drawing.Bitmap(data)){
+                    var color=image.GetPixel(160,90);
+                    Check(t<.5?color.B>200&&color.R<40:color.R>200&&color.B<40,"Camera missing or out of order at "+t+": "+color);
+                }
+            }
+        }
+
         public static void Run() {
             string folder=Path.Combine(Media.Root,"bin","parity",Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
@@ -67,7 +116,8 @@ namespace DogSC.Replica {
                     string info=p.StandardOutput.ReadToEnd().Trim();p.WaitForExit();
                     Check(p.ExitCode==0&&info=="hevc,120","HEVC output: "+info);
                 }
-                File.WriteAllText(log,"PASS: markers, non-destructive edits, detached effect copy, placement and snap, attributes, silent HEVC export.\n");
+                CheckMedia(doc,folder);
+                File.WriteAllText(log,"PASS: mixed tones, camera join/overlay/cuts, markers, non-destructive edits, detached effect copy, placement and snap, attributes, silent HEVC export.\n");
             }catch(Exception ex){File.WriteAllText(log,"FAIL\n"+ex);Environment.ExitCode=1;}
         }
     }

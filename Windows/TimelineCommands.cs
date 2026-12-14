@@ -139,7 +139,7 @@ namespace DogSC.Replica {
             switch(effectClipboard.Kind){
                 case "zoom": selectedZoom=index;tab="运镜";motionTab="缩放";break;
                 case "screen": selectedScreen=index;tab="运镜";motionTab="屏幕 3D";break;
-                default: selectedOverlay=index;tab=effectClipboard.Kind=="sticker"?"贴图":"柔化";break;
+                default: selectedOverlay=index;tab=effectClipboard.Kind=="sticker"?"贴图":effectClipboard.Kind=="camera"?"摄像头":"柔化";break;
             }
             if(!attributes)position=time;
             Changed();BuildRail();BuildInspector();

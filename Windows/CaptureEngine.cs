@@ -49,18 +49,23 @@ namespace DogSC.Replica {
    if(qsv)yield return new Plan {Input=gdi,Filter="",Encoding=intel,Name="兼容捕获 · Intel 硬件编码"};
    yield return new Plan {Input=gdi,Filter="",Encoding=software,Name="兼容捕获 · CPU 编码"};
   }
-  public static Task<CaptureSession> Start(IntPtr target,D.Rectangle area,int fps,string microphone,string output,Action<string> status,bool continuous=false){return StartCore(target,area,fps,microphone,output,status,continuous,false);}
+  public static Task<CaptureSession> Start(IntPtr target,D.Rectangle area,int fps,string microphone,string output,Action<string> status,bool continuous=false,string camera=null,string device=null){return StartCore(target,area,fps,microphone,output,status,continuous,false,camera,device);}
   internal static Task<CaptureSession> StartBenchmark(D.Rectangle area,int fps,string output,bool legacy){return StartCore(IntPtr.Zero,area,fps,null,output,message=>{},true,legacy);}
-  static async Task<CaptureSession> StartCore(IntPtr target,D.Rectangle area,int fps,string microphone,string output,Action<string> status,bool continuous,bool legacy){
+  static async Task<CaptureSession> StartCore(IntPtr target,D.Rectangle area,int fps,string microphone,string output,Action<string> status,bool continuous,bool legacy,string camera=null,string device=null){
    if(!legacy)await Prewarm();bool nvenc=await HardwareAvailable(),amf=!legacy&&await AmdAvailable(),qsv=!legacy&&await IntelAvailable();var failures=new List<string>();
-   foreach(var plan in Plans(target,area,fps,nvenc,continuous,legacy,amf,qsv)){
+   var plans=device==null?Plans(target,area,fps,nvenc,continuous,legacy,amf,qsv):
+    new[]{new Plan{Input="-thread_queue_size 8 -f dshow -i "+Media.Q("video="+device)+" ",Filter="",
+     Encoding="-c:v libx264 -preset ultrafast -crf 18 -pix_fmt yuv420p",Name="视频设备 · CPU 编码"}};
+   foreach(var plan in plans){
     string planKey=plan.Device+plan.Name+"/"+area.Width+"x"+area.Height;bool incompatible;lock(probeLock)incompatible=incompatiblePlans.Contains(planKey);if(!legacy&&incompatible){failures.Add(plan.Name+": 本次运行已检测到不兼容，直接回退。");continue;}
     status(plan.Name+" · 正在启动…");string args="-hide_banner -y -nostats -loglevel warning -stats_period 0.25 -progress pipe:1 -filter_threads 2 -filter_complex_threads 2 "+plan.Device+plan.Input;
     int audioInput=string.IsNullOrEmpty(plan.Input)?0:1;if(microphone!=null)args+="-thread_queue_size 8 -f dshow -i "+Media.Q("audio="+microphone)+" ";
+    if(camera!=null)args+="-thread_queue_size 8 -f dshow -i "+Media.Q("video="+camera)+" ";
     if(plan.Filter.Length>0)args+="-filter_complex "+Media.Q(plan.Filter)+" -map [video] ";else args+="-map 0:v -vf pad=ceil(iw/2)*2:ceil(ih/2)*2 ";
     if(microphone!=null)args+="-map "+audioInput+":a -c:a aac ";
     // Commit complete fragments while recording, so an interrupted encoder leaves playable footage.
     args+=plan.Encoding+" -r "+fps+" -fps_mode cfr -g "+fps+" -flush_packets 1 -movflags +frag_keyframe+empty_moov+default_base_moof+negative_cts_offsets -frag_duration 500000 "+Media.Q(output);
+    if(camera!=null)args+=RecordingMedia.CameraOutput(output,audioInput+(microphone==null?0:1));
     var session=new CaptureSession {Backend=plan.Name,HardwareEncoding=!plan.Encoding.Contains("libx264")};try{
      session.Process=Media.Start("ffmpeg",args,true);try{session.Process.PriorityClass=session.HardwareEncoding&&!legacy?ProcessPriorityClass.Normal:ProcessPriorityClass.BelowNormal;}catch{}session.Clock.Start();session.Errors=session.Process.StandardError.ReadToEndAsync();session.Progress=ReadProgress(session);
      var exited=Task.Run(()=>session.Process.WaitForExit());await Task.WhenAny(session.Ready.Task,exited,Task.Delay(8000));
