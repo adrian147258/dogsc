@@ -76,7 +76,15 @@ namespace DogSC.Replica {
             int n=copy.Paste(doc,copy.Placement(doc,.4,.01),null);
             Check(doc.Overlays[n].Kind=="camera"&&doc.Overlays[n].Id!=movement.Id,"Camera motion paste");
             string video=Path.Combine(folder,"camera-edited.mp4");
-            var restored=EditDocument.Deserialize(doc.Serialize());
+            string packed=Path.Combine(folder,"packed");
+            ProjectFolder.Create(doc,packed);
+            string moved=Path.Combine(folder,"moved");
+            Directory.Move(packed,moved);
+            string path=Path.Combine(moved,"project.dogscwin");
+            var restored=ProjectFolder.Read(path,File.ReadAllText(path));
+            ProjectFolder.Save(restored,path);
+            Check(Path.GetDirectoryName(restored.Source)==moved&&Path.GetDirectoryName(restored.Camera.Source)==moved&&
+                !File.ReadAllText(path).Contains(moved),"Portable folder references");
             StudioRenderer.Export(restored,video,180,30,(x,s)=>{},CancellationToken.None);
             foreach(double t in new[]{.2,.9}) {
                 using(var data=new MemoryStream(StudioMedia.Frame(video,t,320)))

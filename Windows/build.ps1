@@ -13,6 +13,7 @@ $polish += @((Join-Path $PSScriptRoot 'CameraTrack.cs'), (Join-Path $PSScriptRoo
 $polish += @((Join-Path $PSScriptRoot 'SystemLoopback.cs'), (Join-Path $PSScriptRoot 'RecordingMedia.cs'), (Join-Path $PSScriptRoot 'RecordingDevices.cs'))
 $polish += @((Join-Path $PSScriptRoot 'SpatialFocus.cs'), (Join-Path $PSScriptRoot 'SpatialInspector.cs'))
 $polish += @((Join-Path $PSScriptRoot 'Subtitles.cs'), (Join-Path $PSScriptRoot 'SubtitleInspector.cs'))
+$polish += @((Join-Path $PSScriptRoot 'ProjectFolder.cs'), (Join-Path $PSScriptRoot 'ProjectActions.cs'))
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ /unsafe+ /utf8output /main:DogSC.Replica.ReplicaProgram "/out:$out/DogSC.Windows.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Xaml.dll "/r:$wpf/WindowsBase.dll" "/r:$wpf/PresentationCore.dll" "/r:$wpf/PresentationFramework.dll" (Join-Path $PSScriptRoot 'DogSC.Windows.cs') (Join-Path $PSScriptRoot 'EditorCore.cs') (Join-Path $PSScriptRoot 'EditorApp.cs') (Join-Path $PSScriptRoot 'EditorWindows.cs') (Join-Path $PSScriptRoot 'RecorderMemo.cs') (Join-Path $PSScriptRoot 'CaptureEngine.cs') (Join-Path $PSScriptRoot 'EditorEffects.cs') (Join-Path $PSScriptRoot 'EditorEffectsUI.cs') (Join-Path $PSScriptRoot 'EffectsTests.cs') (Join-Path $PSScriptRoot 'EffectsInterfaceTests.cs') $polish
 if ($LASTEXITCODE -ne 0) { throw '编译失败' }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../LICENSE') -Destination $out
