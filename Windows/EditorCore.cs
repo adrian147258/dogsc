@@ -135,14 +135,8 @@ namespace DogSC.Replica {
     var errors=p.StandardError.ReadToEndAsync();using(var ms=new MemoryStream()){p.StandardOutput.BaseStream.CopyTo(ms);p.WaitForExit();token.ThrowIfCancellationRequested();if(p.ExitCode!=0)throw new Exception(errors.Result);return ms.ToArray();}
    }
   }
-  public static string Filter(EditDocument doc,bool audio) {
-   var s=new StringBuilder();var tracks=new StringBuilder();
-   for(int i=0;i<doc.Cuts.Count;i++){var c=doc.Cuts[i];s.Append("[0:v]trim=start="+Media.N(c.Start)+":end="+Media.N(c.End)+",setpts=(PTS-STARTPTS)/"+Media.N(c.Speed)+"[v"+i+"];\n");tracks.Append("[v"+i+"]");
-    if(audio){s.Append("[0:a:0]atrim=start="+Media.N(c.Start)+":end="+Media.N(c.End)+",asetpts=PTS-STARTPTS,atempo="+Media.N(c.Speed)+",apad,atrim=duration="+Media.N(c.Length)+"[a"+i+"];\n");tracks.Append("[a"+i+"]");}}
-   s.Append(tracks+"concat=n="+doc.Cuts.Count+":v=1:a="+(audio?1:0)+"[video]"+(audio?"[audio]":"")+"\n");return s.ToString();
-  }
  }
- static class StudioRenderer {
+ static partial class StudioRenderer {
   sealed class ShadowCache:IDisposable {
    Bitmap layer;RectangleF previous;float radius,unit;double strength,opacity;bool seen;
    public bool Draw(Graphics target,RectangleF frame,float corner,float scale,double shadow,double alpha,int width,int height){bool same=seen&&previous==frame&&radius==corner&&unit==scale&&strength==shadow&&opacity==alpha;if(!same){if(layer!=null){layer.Dispose();layer=null;}previous=frame;radius=corner;unit=scale;strength=shadow;opacity=alpha;seen=true;return false;}if(layer==null){layer=new Bitmap(width,height,PixelFormat.Format32bppArgb);using(var g=Graphics.FromImage(layer)){g.SmoothingMode=target.SmoothingMode;DrawShadow(g,frame,corner,scale,shadow,alpha);}}target.DrawImageUnscaled(layer,0,0);return true;}
@@ -188,43 +182,6 @@ namespace DogSC.Replica {
      using(var font=new Font("Microsoft YaHei UI",8*unit,GraphicsUnit.Pixel))using(var b=new SolidBrush(Color.FromArgb((int)(255*pose.Opacity),130,132,136)))using(var format=new StringFormat {Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})g.DrawString(doc.Name,font,b,new RectangleF(layout.Frame.X,layout.Frame.Y,layout.Frame.Width,layout.Header),format);}
     g.Restore(state);if(a.Border>0)using(var pen=new Pen(Color.FromArgb((int)(100*pose.Opacity),90,90,95),(float)(a.Border*unit)))g.DrawPath(pen,outline);
    }
-   }
-  }
-  public static void Export(EditDocument doc,string output,int height,int fps,Action<double,string> progress,CancellationToken token,Action<string> diagnostics=null) {
-   doc.Validate();if(File.Exists(output))throw new Exception("请选择一个新的导出文件名。");
-   var size=SceneLayout.OutputSize(doc,height);int width=size[0];height=size[1];
-   string work=Path.Combine(Path.GetDirectoryName(output),".dogsc-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(work);
-   Process decoder=null,encoder=null;
-   try {
-    string timeline=Path.Combine(work,"timeline.mp4"),filter=Path.Combine(work,"timeline.txt"),result=Path.Combine(work,"result.mp4");
-    progress(0,"整理时间线");bool direct=doc.Cuts.Count==1&&Math.Abs(doc.Cuts[0].Speed-1)<.000001;string media=direct?doc.Source:timeline;string selection=direct?"-ss "+Media.N(doc.Cuts[0].Start)+" -t "+Media.N(doc.Cuts[0].End-doc.Cuts[0].Start)+" ":"";
-    if(!direct){File.WriteAllText(filter,StudioMedia.Filter(doc,doc.Audio),new UTF8Encoding(false));StudioMedia.Run("-v error -y -i "+Media.Q(doc.Source)+" -/filter_complex "+Media.Q(filter)+" -map [video] "+(doc.Audio?"-map [audio] -c:a aac ":"")+"-c:v libx264 -preset ultrafast -crf 16 -pix_fmt yuv420p -r "+fps+" "+Media.Q(timeline),token);}
-    token.ThrowIfCancellationRequested();progress(.1,"渲染画面与运镜");
-    int dw=Math.Min(doc.Width,width);dw-=dw%2;int dh=Math.Max(2,(int)Math.Round((double)dw*doc.Height/doc.Width/2)*2);
-    decoder=Media.Start("ffmpeg","-v error "+selection+"-i "+Media.Q(media)+" -an -vf "+(direct?"fps="+fps+",":"")+"scale="+dw+":"+dh+" -pix_fmt bgra -f rawvideo pipe:1",true);var decodeError=decoder.StandardError.ReadToEndAsync();
-    encoder=Media.Start("ffmpeg","-v error -y -f rawvideo -pixel_format bgra -video_size "+width+"x"+height+" -framerate "+fps+" -i pipe:0 "+selection+"-i "+Media.Q(media)+" -map 0:v "+(doc.Audio?"-map 1:a:0 -af volume="+Media.N(doc.Style.Volume)+" -c:a aac ":"-an ")+"-c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -t "+Media.N(doc.Length)+" -movflags +faststart "+Media.Q(result),false);var encodeError=encoder.StandardError.ReadToEndAsync();
-    using(token.Register(()=>{try{decoder.Kill();}catch{}try{encoder.Kill();}catch{}}))
-    using(var source=new Bitmap(dw,dh,PixelFormat.Format32bppArgb))using(var canvas=new Bitmap(width,height,PixelFormat.Format32bppArgb))using(var g=Graphics.FromImage(canvas))
-    using(var wall=doc.Style.Background=="image"&&File.Exists(doc.Style.ImagePath)?Image.FromFile(doc.Style.ImagePath):null)
-    using(var background=new Bitmap(width,height,PixelFormat.Format32bppArgb))using(var shadowCache=new ShadowCache()){
-     g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.SmoothingMode=SmoothingMode.AntiAlias;
-     using(var bg=Graphics.FromImage(background)){bg.InterpolationMode=g.InterpolationMode;bg.SmoothingMode=g.SmoothingMode;DrawBackground(bg,doc,width,height,wall);}
-     var input=new byte[dw*dh*4];var bytes=new byte[width*height*4];int frame=0;long drawTicks=0,writeTicks=0;using(var motion=new MotionEvaluator(doc)){
-     while(true){token.ThrowIfCancellationRequested();int filled=0,count;while(filled<input.Length&&(count=decoder.StandardOutput.BaseStream.Read(input,filled,input.Length-filled))>0)filled+=count;
-      if(filled==0)break;if(filled!=input.Length)throw new Exception("解码帧不完整。");
-      var data=source.LockBits(new Rectangle(0,0,dw,dh),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);try{Marshal.Copy(input,0,data.Scan0,input.Length);}finally{source.UnlockBits(data);}
-      long timeStart=diagnostics==null?0:Stopwatch.GetTimestamp();DrawCore(g,source,doc,motion,frame/(double)fps,width,height,wall,canvas,background,shadowCache);if(diagnostics!=null)drawTicks+=Stopwatch.GetTimestamp()-timeStart;
-      data=canvas.LockBits(new Rectangle(0,0,width,height),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);try{Marshal.Copy(data.Scan0,bytes,0,bytes.Length);}finally{canvas.UnlockBits(data);}
-      timeStart=diagnostics==null?0:Stopwatch.GetTimestamp();encoder.StandardInput.BaseStream.Write(bytes,0,bytes.Length);if(diagnostics!=null)writeTicks+=Stopwatch.GetTimestamp()-timeStart;frame++;if(frame%15==0)progress(.1+.88*Math.Min(1,frame/(doc.Length*fps)),"渲染画面与运镜");
-     }
-     encoder.StandardInput.Close();decoder.WaitForExit();encoder.WaitForExit();token.ThrowIfCancellationRequested();
-     if(frame==0||decoder.ExitCode!=0||encoder.ExitCode!=0)throw new Exception("导出失败："+decodeError.Result+encodeError.Result);if(diagnostics!=null)diagnostics("Frames: "+frame+"; rendering: "+(drawTicks/(double)Stopwatch.Frequency).ToString("F2")+" seconds; encoder input wait: "+(writeTicks/(double)Stopwatch.Frequency).ToString("F2")+" seconds.");}
-    }
-    File.Move(result,output);progress(1,"导出完成");
-   }catch{token.ThrowIfCancellationRequested();throw;}finally{
-    foreach(var p in new[]{decoder,encoder})if(p!=null){try{if(!p.HasExited)p.Kill();p.WaitForExit();}catch{}p.Dispose();}
-    // Only delete the unique, explicitly created transaction directory.
-    try{if(Directory.Exists(work))Directory.Delete(work,true);}catch{}
    }
   }
  }

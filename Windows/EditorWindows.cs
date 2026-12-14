@@ -26,12 +26,29 @@ namespace DogSC.Replica {
   void bump(Panel p,string selected){SelectExportChoice(p,selected);}
   void UpdateSummary(){UpdateExportSummary();}
   void CancelOrOpen(){if(cancellation!=null){cancellation.Cancel();status.Text="正在取消…";cancel.IsEnabled=false;}else if(done)Process.Start("explorer.exe","/select,"+Media.Q(completedOutput));else Close();}
-  async void BeginExport(){if(done){Close();return;}if(cancellation!=null)return;string name=fileName.Text.Trim();if(string.IsNullOrWhiteSpace(name)||name.IndexOfAny(Path.GetInvalidFileNameChars())>=0||name.EndsWith(".")||name.EndsWith(" ")){AppDialogs.Notice(this,"文件名不可用","请输入有效的文件名，不要使用 \\ / : * ? \" < > | 等字符。");fileName.Focus();return;}if(!name.EndsWith(".mp4",StringComparison.OrdinalIgnoreCase))name+=".mp4";string output=Path.Combine(outputFolder,name);if(File.Exists(output)){AppDialogs.Notice(this,"文件已存在","请选择新文件名，以保留已有视频。");fileName.Focus();fileName.SelectAll();return;}
-   cancellation=new CancellationTokenSource();progress.Visibility=Visibility.Visible;start.IsEnabled=false;panel.IsEnabled=false;cancel.Content="取消导出";var watch=Stopwatch.StartNew();
-   try{await Task.Run(()=>StudioRenderer.Export(doc,output,outputHeight,outputFps,(fraction,stage)=>Dispatcher.BeginInvoke(new Action(()=>{if(cancellation==null||cancellation.IsCancellationRequested)return;progress.Value=fraction*100;status.Text=stage+" · "+(fraction*100).ToString("0")+"% · 已用 "+UI.Time(watch.Elapsed.TotalSeconds);})),cancellation.Token));done=true;completedOutput=output;status.Text="已导出到 "+output;start.Content="完成";cancel.Content="打开文件夹";progress.Value=100;}
+  async void BeginExport(){if(done){Close();return;}if(cancellation!=null)return;string name=fileName.Text.Trim();if(string.IsNullOrWhiteSpace(name)||name.IndexOfAny(Path.GetInvalidFileNameChars())>=0||name.EndsWith(".")||name.EndsWith(" ")){AppDialogs.Notice(this,"文件名不可用","请输入有效的文件名，不要使用 \\ / : * ? \" < > | 等字符。");fileName.Focus();return;}if(name.EndsWith(".mp4",StringComparison.OrdinalIgnoreCase)||name.EndsWith(".m4a",StringComparison.OrdinalIgnoreCase))name=name.Substring(0,name.Length-4);
+   if(string.IsNullOrWhiteSpace(name)){fileName.Focus();return;}
+   name+=settings.AudioOnly?".m4a":".mp4";string output=Path.Combine(outputFolder,name);if(File.Exists(output)){AppDialogs.Notice(this,"文件已存在","请选择新文件名，以保留已有文件。");fileName.Focus();fileName.SelectAll();return;}
+   cancellation=new CancellationTokenSource();
+   var job=cancellation;
+   progress.Value=0;progress.Visibility=Visibility.Visible;start.IsEnabled=false;panel.IsEnabled=false;
+   cancel.Content="取消导出";var watch=Stopwatch.StartNew();
+   double started=-1;
+   Action<double,string> report=(fraction,stage)=>Dispatcher.BeginInvoke(new Action(()=>{
+    if(cancellation!=job||job.IsCancellationRequested)return;
+    double elapsed=watch.Elapsed.TotalSeconds;
+    if(started<0&&fraction>=.1)started=elapsed;
+    string estimate="";
+    if(started>=0&&elapsed-started>=2&&fraction>.15&&fraction<.98)
+     estimate=" · 剩余约 "+UI.Time((elapsed-started)*(.98-fraction)/(fraction-.1));
+    progress.Value=fraction*100;
+    status.Text=stage+" · "+(fraction*100).ToString("0")+"% · 已用 "+UI.Time(elapsed)+estimate;
+   }));
+   try{await Task.Run(()=>StudioRenderer.Export(doc,output,outputHeight,outputFps,report,job.Token,null,settings));
+    done=true;completedOutput=output;status.Text="已导出到 "+output;start.Content="完成";cancel.Content="打开文件夹";progress.Value=100;}
    catch(OperationCanceledException){status.Text="已取消；项目和原始素材已保留。";cancel.Content="取消";}
    catch(Exception ex){status.Text="导出失败";cancel.Content="取消";AppDialogs.Notice(this,"导出失败",ex.Message);}
-   finally{cancellation.Dispose();cancellation=null;start.IsEnabled=true;panel.IsEnabled=true;cancel.IsEnabled=true;if(closeAfterCancel)Close();}
+   finally{cancellation.Dispose();cancellation=null;start.IsEnabled=true;panel.IsEnabled=!done;cancel.IsEnabled=true;if(closeAfterCancel)Close();}
   }
  }
  class WindowSource {public IntPtr Handle;public string Title;public override string ToString(){return Title;}}
