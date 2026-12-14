@@ -42,6 +42,27 @@ namespace DogSC.Replica {
             return result.OrderBy(c=>c.Start).ToList();
         }
 
+        // Pair by time overlap, not by ordinal. A translation can span more
+        // than one source cue. Re-import replaces only the second line.
+        internal static List<Subtitle> Pair(List<Subtitle> original,List<Subtitle> translation){
+            var result=new List<Subtitle>();int first=0,matches=0;
+            foreach(var source in original.OrderBy(c=>c.Start)){
+                while(first<translation.Count&&translation[first].End<=source.Start)first++;
+                var cue=source.Copy();var lines=new List<string>();
+                for(int i=first;i<translation.Count&&translation[i].Start<source.End;i++){
+                    var target=translation[i];
+                    if(target.End>source.Start)lines.Add(target.Text.Replace('\n',' '));
+                }
+                if(lines.Count!=0){
+                    cue.Text=source.Text.Split('\n')[0]+"\n"+string.Join(" ",lines);
+                    cue.Validate();matches++;
+                }
+                result.Add(cue);
+            }
+            if(matches==0)throw new InvalidDataException("第二份 SRT 与已有字幕时间没有交集。");
+            return result;
+        }
+
         internal void Validate(){
             if(!EditDocument.Finite(Start)||!EditDocument.Finite(End)||Start<0||End<=Start||End>=36000000||
                 string.IsNullOrWhiteSpace(Text)||Text.Length>8192)

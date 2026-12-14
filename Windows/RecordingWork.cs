@@ -30,7 +30,7 @@ namespace DogSC.Replica {
  }
  public partial class Studio {
   bool recordingWorkSuspended;CancellationTokenSource previewWork,thumbnailWork;int thumbnailJobs,playbackJobs;
-  public async Task SuspendForRecording(){recordingWorkSuspended=true;renderVersion++;if(previewWork!=null)previewWork.Cancel();if(thumbnailWork!=null)thumbnailWork.Cancel();Pause();while(rendering||thumbnailJobs>0||playbackJobs>0)await Task.Delay(16);}
+  public async Task SuspendForRecording(){recordingWorkSuspended=true;if(speechWork!=null)speechWork.Cancel();renderVersion++;if(previewWork!=null)previewWork.Cancel();if(thumbnailWork!=null)thumbnailWork.Cancel();Pause();while(rendering||thumbnailJobs>0||playbackJobs>0)await Task.Delay(16);}
   public void ResumeAfterRecording(bool refresh=true){recordingWorkSuspended=false;if(refresh&&Doc!=null){RefreshPreview();if(thumbs.Count<8||Doc.Audio&&waveform==null)LoadThumbnails();}}
  }
  public partial class RecorderWindow {

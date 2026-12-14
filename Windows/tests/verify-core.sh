@@ -14,7 +14,7 @@ for name in ffmpeg ffprobe; do
     ln -s "$(command -v "$name")" "$result/tools/$name.exe"
 done
 refs=()
-for lib in mscorlib System System.Core System.Data System.Xml System.Windows.Forms System.Drawing System.Web.Extensions System.Xaml WindowsBase PresentationCore PresentationFramework; do
+for lib in mscorlib System System.Core System.Data System.Xml System.Speech System.Windows.Forms System.Drawing System.Web.Extensions System.Xaml WindowsBase PresentationCore PresentationFramework; do
     refs+=("-r:$NET48/$lib.dll")
 done
 exe="$result/bin/DogSC.Windows.exe"

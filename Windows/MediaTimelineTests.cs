@@ -115,8 +115,17 @@ namespace DogSC.Replica {
                 d.Level=false;d.Duck=false;string uncompressed=Export(d,root,"no-duck.m4a");
                 d.Duck=true;string duck=Export(d,root,"duck.m4a");
                 Assert(Tone(duck,.77,440)<Tone(uncompressed,.77,440)*.85,"Speech ducking");
+                var paired=Subtitle.Pair(new List<Subtitle>{new Subtitle{Start=.5,End=1,Text="原文"},new Subtitle{Start=2,End=3,Text="保留"}},
+                    new List<Subtitle>{new Subtitle{Start=.6,End=1.3,Text="Test"}});
+                Assert(paired[0].Text=="原文\nTest"&&paired[1].Text=="保留","Bilingual alignment");
+                string speech=Path.Combine(root,"recognition.wav");
+                StudioRenderer.Export(d,speech,180,30,(x,s)=>{},CancellationToken.None,null,new ExportSettings{AudioOnly=true,SpeechPcm=true});
+                using(var p=Media.Start("ffprobe","-v error -show_entries stream=codec_name,sample_rate,channels -of csv=p=0 "+Media.Q(speech),true)){
+                    string format=p.StandardOutput.ReadToEnd().Trim();p.WaitForExit();
+                    Assert(format=="pcm_s16le,16000,1"&&Tone(speech,.7,880)>300,"Edited local recognition PCM");
+                }
                 TestStems(root,red);Beauty(root,red);
-                File.WriteAllText(log,"PASS: beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
+                File.WriteAllText(log,"PASS: bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
             }catch(Exception ex){Environment.ExitCode=1;File.WriteAllText(log,"FAIL\n"+ex+"\nArtifacts: "+root);}
         }
     }

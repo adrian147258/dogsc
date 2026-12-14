@@ -7,12 +7,13 @@ using System.Windows.Controls;
 
 namespace DogSC.Replica {
     public partial class Studio {
-        void ImportSubtitles(){
+        void ImportSubtitles(bool pair=false){
             var file=new Microsoft.Win32.OpenFileDialog {Filter="SubRip 字幕|*.srt"};
             if(file.ShowDialog(Window)!=true)return;
             try{
                 var cues=Subtitle.Parse(File.ReadAllText(file.FileName,new UTF8Encoding(false,true)));
                 if(cues.All(c=>c.Start>=Doc.Length))throw new InvalidDataException("所有字幕都在当前时间线之外。");
+                if(pair)cues=Subtitle.Pair(Doc.Subtitles,cues);
                 Checkpoint();Doc.Subtitles=cues;Doc.ShowSubtitles=true;
                 Changed();BuildInspector();Status("已导入 "+cues.Count+" 条字幕");
             }catch(Exception ex){Error(ex);}
@@ -30,7 +31,8 @@ namespace DogSC.Replica {
         }
 
         void SubtitleInspector(){
-            inspector.Children.Add(InspectorAction("folder",Doc.Subtitles.Count==0?"导入 SRT 字幕…":"替换 SRT 字幕…",ImportSubtitles));
+            AddDictation();
+            inspector.Children.Add(InspectorAction("folder",Doc.Subtitles.Count==0?"导入 SRT 字幕…":"替换 SRT 字幕…",()=>ImportSubtitles()));
             inspector.Children.Add(InspectorAction("plus","在播放头添加字幕",()=>{
                 if(Doc.Length-position<.01)return;
                 Checkpoint();
@@ -40,6 +42,7 @@ namespace DogSC.Replica {
             }));
             Note("字幕按成片时间定位。支持双行文本，剪辑或变速后请核对时间。");
             if(Doc.Subtitles.Count==0)return;
+            inspector.Children.Add(InspectorAction("folder","叠加第二语言 SRT…",()=>ImportSubtitles(true)));
             Toggle("在预览和视频中显示",Doc.ShowSubtitles,v=>Doc.ShowSubtitles=v);
             Slider("字号",14,68,Doc.SubtitleSize,"",v=>Doc.SubtitleSize=v);
             inspector.Children.Add(InspectorAction("export","导出 SRT 字幕…",ExportSubtitles));

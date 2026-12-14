@@ -1,6 +1,6 @@
 # Windows PowerShell 5.1, run from the checkout, with FFmpeg and ffprobe already provisioned.
 [CmdletBinding()]
-param([switch]$Capture, [switch]$CoreOnly)
+param([switch]$Capture, [switch]$CoreOnly, [switch]$Speech)
 $ErrorActionPreference = 'Stop'
 if ($CoreOnly -and $Capture) { throw 'Select either -CoreOnly or -Capture.' }
 foreach ($tool in @('ffmpeg','ffprobe')) {
@@ -19,6 +19,7 @@ Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,Current
 & (Join-Path $PSScriptRoot 'tools/ffmpeg.exe') -version | Out-File "$report/ffmpeg.txt"
 $tests = @('editor','timeline','parity','motion-stability','effects-core','export-correctness','export-performance')
 if (-not $CoreOnly) { $tests += @('parity-ui','playback-rate','dialog','visual') }
+if ($Speech) { $tests += @('speech') }
 if ($Capture) {
     # Only use on an isolated desktop, with notifications and private apps closed.
     $tests += @('ui','memo','fps','motion-pause','pause-guard','recording-work','capture-recovery','smoothness')

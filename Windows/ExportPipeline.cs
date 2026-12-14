@@ -15,7 +15,7 @@ using DogSC.Windows;
 
 namespace DogSC.Replica {
     sealed class ExportSettings {
-        public bool AudioOnly, Hevc, Hardware;
+        public bool AudioOnly, Hevc, Hardware, SpeechPcm;
         public int Quality = 1;
 
         public string Encoder(int width, int height, CancellationToken token) {
@@ -81,6 +81,8 @@ namespace DogSC.Replica {
                 args += " -/filter_complex " + Media.Q(file);
             }
             args += encoder == null ? " -vn" : (videoFilter.Length == 0 ? " -map 0:v:0 " : " -map [picture] ") + encoder;
+            if(encoder==null&&result.EndsWith(".wav",StringComparison.OrdinalIgnoreCase))
+                return args+" -map [mix] -ac 1 -ar 16000 -c:a pcm_s16le -t "+Media.N(doc.Length)+" "+Media.Q(result);
             args += doc.HasAudio ? " -map [mix] -c:a aac" + (encoder == null ? " -b:a 192k" : "") : " -an";
             return args + " -t " + Media.N(doc.Length) + " -movflags +faststart " + Media.Q(result);
         }
@@ -166,7 +168,7 @@ namespace DogSC.Replica {
             Directory.CreateDirectory(work);
             try {
                 progress(0,"整理时间线");
-                string result = Path.Combine(work, settings.AudioOnly ? "result.m4a" : "result.mp4");
+                string result = Path.Combine(work, settings.AudioOnly ? (settings.SpeechPcm?"result.wav":"result.m4a") : "result.mp4");
                 string input = MediaInput(doc);
                 if (settings.AudioOnly) {
                     progress(.1, "混合音轨");

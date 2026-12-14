@@ -115,6 +115,7 @@ namespace DogSC.Replica {
   [STAThread] public static void Main(string[] args){
    // Keep command-line media checks independent of WPF initialization.
    if(args.Contains("--editor-test")){EditorTests.Run();return;}
+   if(args.Contains("--speech-test")){LocalSpeech.Test();return;}
    if(args.Contains("--timeline-test")){MediaTimelineTests.Run();return;}
    if(args.Contains("--parity-test")){ParityTests.Run();return;}
    if(args.Contains("--motion-stability-test")){MotionStabilityTests.Run();return;}
