@@ -83,7 +83,7 @@ namespace DogSC.Replica {
     if(mode=="窗口"){var window=sources.SelectedItem as WindowSource;if(window==null)throw new Exception("请选择一个窗口。");target=window.Handle;RECT r;if(!GetClientRect(target,out r))throw new Exception("选定窗口已关闭。");Native.Point p=new Native.Point();ClientToScreen(target,ref p);area=new D.Rectangle(p.X,p.Y,r.Right-r.Left,r.Bottom-r.Top);input="hwnd="+target.ToInt64();}
     else if(mode!="区域")area=System.Windows.Forms.Screen.AllScreens[Math.Max(0,sources.SelectedIndex)].Bounds;
     area.Width-=area.Width%2;area.Height-=area.Height%2;if(area.Width<16||area.Height<16)throw new Exception("录制范围过小。");
-    var folder=Path.Combine(RecordFolder(),DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,6));Directory.CreateDirectory(folder);sourcePath=Path.Combine(folder,"source.mp4");points=new List<PointerSample>();
+    var folder=Path.Combine(RecordFolder(),DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,6));Directory.CreateDirectory(folder);sourcePath=Path.Combine(folder,"source.mp4");points=new List<PointerSample>();markers.Clear();markButton.Content="◆ 标记";
     await studio.SuspendForRecording();var warmup=CaptureEngine.Prewarm();Owner=null;studio.Window.Hide();for(int seconds=3;seconds>0;seconds--){state.Text=seconds+" 秒后开始录制";await Task.Delay(1000);}await warmup;
     studio.Memo.BeginCapture();take=new RecordingTake(target,area,CaptureRate,microphone,sourcePath);await take.Resume(message=>state.Text=message);timer.Interval=TimeSpan.FromMilliseconds(1000.0/Math.Min(60,CaptureRate));BeginSegment();state.ToolTip=take.Backend;start.Content=UI.IconLabel("stop","停止录制",12);start.Background=UI.Brush("#DE5E57");
    }catch(Exception ex){recordingFailure=ex;StopPointerSampling();if(take!=null)take.Dispose();take=null;capture=null;captureSession=null;studio.ResumeAfterRecording();studio.Window.Show();Owner=studio.Window;studio.Memo.EndCapture(this);state.Text="录制未启动";if(!testingCapture)AppDialogs.Notice(this,"录制启动失败",ex.Message);options.IsEnabled=true;sources.IsEnabled=true;frameRates.IsEnabled=true;}finally{busy=false;start.IsEnabled=true;UpdatePauseButton();}
@@ -100,14 +100,26 @@ namespace DogSC.Replica {
   }
   Task Stop(){if(stopTask!=null)return stopTask;if(take==null||busy)return Task.FromResult(false);stopTask=StopCore();return stopTask;}
   async Task StopCore(){var stoppedTake=take;busy=true;timer.Stop();StopPointerSampling();start.IsEnabled=false;UpdatePauseButton();state.Text="正在保存素材…";
-   try{bool active=!take.IsPaused;await take.Finish();if(active)CommitPointerSegment();capture=null;captureSession=null;take=null;studio.ResumeAfterRecording(false);studio.Memo.EndCapture(this);Hide();studio.Window.Show();studio.Window.Activate();await studio.Recorded(sourcePath,points);busy=false;Close();}
+   try{bool active=!take.IsPaused;await take.Finish();if(active)CommitPointerSegment();capture=null;captureSession=null;take=null;studio.ResumeAfterRecording(false);studio.Memo.EndCapture(this);Hide();studio.Window.Show();studio.Window.Activate();await studio.Recorded(sourcePath,points,markers);busy=false;Close();}
    catch(Exception ex){recordingFailure=ex;capture=null;captureSession=null;take=null;studio.Memo.EndCapture(this);state.Text="保存失败 · 素材和诊断已保留";state.ToolTip=Path.GetDirectoryName(sourcePath);File.WriteAllText(Path.Combine(Path.GetDirectoryName(sourcePath),"capture-save-error.txt"),ex.ToString());if(!testingCapture)AppDialogs.Notice(this,"保存录制失败",ex.Message+"\n素材目录："+Path.GetDirectoryName(sourcePath));options.IsEnabled=true;sources.IsEnabled=true;frameRates.IsEnabled=true;start.Content=UI.IconLabel("record","开始录制",12);start.Background=UI.Brush("#343638");}
    finally{stoppedTake.Dispose();studio.ResumeAfterRecording();if(!studio.Window.IsVisible)studio.Window.Show();busy=false;start.IsEnabled=true;UpdatePauseButton();}
   }
  }
  static class ReplicaProgram {
   [STAThread] public static void Main(string[] args){
-   try{Native.SetProcessDPIAware();if(args.Contains("--motion-stability-test")){MotionStabilityTests.Run();return;}if(args.Contains("--export-correctness-test")){ExportCorrectnessTests.Run();return;}if(args.Contains("--export-performance-test")){ExportPerformanceTests.Run(args.Contains("--no-shadow"));return;}if(args.Contains("--update-test")){UpdateTests.Run();return;}if(args.Contains("--editor-test")){EditorTests.Run();return;}if(args.Contains("--smoke-test")){SmokeTest.Run();return;}
+   // Keep command-line media checks independent of WPF initialization.
+   if(args.Contains("--parity-test")){ParityTests.Run();return;}
+   if(args.Contains("--motion-stability-test")){MotionStabilityTests.Run();return;}
+   if(args.Contains("--export-correctness-test")){ExportCorrectnessTests.Run();return;}
+   if(args.Contains("--export-performance-test")){ExportPerformanceTests.Run(args.Contains("--no-shadow"));return;}
+   if(args.Contains("--effects-core-test")){
+    string folder=Path.Combine(Media.Root,"bin","effects-core",Guid.NewGuid().ToString("N"));
+    EffectsTests.Run(folder);File.Copy(Path.Combine(folder,"core-results.txt"),Path.Combine(Media.Root,"bin","effects-core-results.txt"),true);return;
+   }
+   RunDesktop(args);
+  }
+  static void RunDesktop(string[] args){
+   try{Native.SetProcessDPIAware();if(args.Contains("--update-test")){UpdateTests.Run();return;}if(args.Contains("--editor-test")){EditorTests.Run();return;}if(args.Contains("--smoke-test")){SmokeTest.Run();return;}
     var app=new Application();app.ShutdownMode=ShutdownMode.OnMainWindowClose;app.DispatcherUnhandledException+=(s,e)=>{File.WriteAllText(Path.Combine(Media.Root,"bin","last-error.txt"),e.Exception.ToString());if(app.MainWindow!=null&&app.MainWindow.IsVisible)AppDialogs.Notice(app.MainWindow,"操作失败",e.Exception.Message);else MessageBox.Show(e.Exception.Message,"DogSC");e.Handled=true;};
     bool memoTest=args.Contains("--memo-test");string testFolder=Path.Combine(Media.Root,"bin","memo-test",Guid.NewGuid().ToString("N"));
     var studio=new Studio(memoTest?Path.Combine(testFolder,"memo.json"):null);app.MainWindow=studio.Window;

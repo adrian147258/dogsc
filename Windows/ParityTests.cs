@@ -1,0 +1,69 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using DogSC.Windows;
+
+namespace DogSC.Replica {
+    static class ParityTests {
+        static void Check(bool ok,string message) {
+            if (!ok) throw new Exception(message);
+        }
+        public static void Run() {
+            string folder=Path.Combine(Media.Root,"bin","parity",Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            string log=Path.Combine(Media.Root,"bin","parity-results.txt");
+            try {
+                string path=Path.Combine(folder,"素材 A.mp4");
+                StudioMedia.Run("-v error -f lavfi -i testsrc2=size=320x180:rate=30:duration=4 -c:v libx264 -preset ultrafast "+Media.Q(path),CancellationToken.None);
+                var doc=StudioMedia.Import(path);
+                doc.Markers.Add(new RecordingMarker{Number=1,SourceTime=.5});
+                doc.Markers.Add(new RecordingMarker{Number=2,SourceTime=2});
+                doc.Markers.Add(new RecordingMarker{Number=3,SourceTime=3.5});
+                doc.Cuts=new List<Cut>{new Cut{Start=2,End=3,Speed=2},new Cut{Start=0,End=2,Speed=.5}};
+                var saved=Path.Combine(folder,"project.dogscwin");
+                doc.Save(saved);doc=EditDocument.Deserialize(File.ReadAllText(saved));doc.Validate();
+                var marks=RecordingMarker.OnTimeline(doc).ToArray();
+                Check(marks.Length==2&&marks[0].Value.Number==2&&marks[0].Key==0&&marks[1].Key==1.5,"Marker source mapping");
+                doc.Cuts=new List<Cut>{new Cut{Start=0,End=4}};
+                Check(RecordingMarker.OnTimeline(doc).Count()==3,"Trim destroyed a marker");
+                var zoom=new Zoom {Start=0,End=1,Scale=1.9};
+                doc.Zooms.Add(zoom);
+                var copy=new EffectClipboard(zoom);zoom.Scale=2;
+                int index=copy.Paste(doc,copy.Placement(doc,.985,.02),null);
+                Check(doc.Zooms[index].Scale==1.9&&doc.Zooms[index].Start==1,"Detached zoom and snap");
+                foreach(double t in new[]{.5,3.5}) {
+                    bool blocked=false;
+                    try { copy.Placement(doc,t,0); } catch(InvalidOperationException) { blocked=true; }
+                    Check(blocked,"Paste overlapped or truncated");
+                }
+                var clip=new ScreenMotionClip {Start=1,End=2,AnimationStart=0,AnimationEnd=3};
+                doc.ScreenMotions.Add(clip);
+                var screen=new EffectClipboard(clip);
+                var clone=doc.ScreenMotions[screen.Paste(doc,screen.Placement(doc,2.001,.01),null)];
+                Check(clone.Id!=clip.Id&&clone.Target!=clip.Target&&clone.AnimationStart==null&&clone.End==3,"Screen copy");
+                var image=new OverlayClip {Kind="sticker",ImageData="source",Width=.6,Start=1,End=2};
+                var target=new OverlayClip {Kind="sticker",ImageData="target",Width=.2,Start=2,End=4};
+                doc.Overlays.Add(target);
+                var attrs=new EffectClipboard(image);
+                var applied=doc.Overlays[attrs.Paste(doc,0,target)];
+                Check(applied.Id==target.Id&&applied.ImageData=="target"&&applied.Start==2&&applied.End==4&&applied.Width==.6,"Sticker attribute placement");
+                var blur=new OverlayClip{Intensity=.8,Kind="blur",Start=0,End=1};
+                Check(!attrs.CanApply(blur),"Mixed-type paste");
+                var softCopy=new EffectClipboard(blur);
+                var soft=doc.Overlays[softCopy.Paste(doc,2,null)];
+                Check(soft.Id!=blur.Id&&soft.Intensity==.8&&soft.End==3,"Softening copy");
+                doc.Validate();
+                doc.Overlays.Clear();doc.ScreenMotions.Clear();doc.Zooms.Clear();
+                string hevc=Path.Combine(folder,"hevc.mp4");
+                StudioRenderer.Export(doc,hevc,180,30,(x,s)=>{},CancellationToken.None,null,new ExportSettings {Hevc=true,Quality=0});
+                using(var p=Media.Start("ffprobe","-v error -select_streams v:0 -show_entries stream=codec_name,nb_frames -of csv=p=0 "+Media.Q(hevc),true)){
+                    string info=p.StandardOutput.ReadToEnd().Trim();p.WaitForExit();
+                    Check(p.ExitCode==0&&info=="hevc,120","HEVC output: "+info);
+                }
+                File.WriteAllText(log,"PASS: markers, non-destructive edits, detached effect copy, placement and snap, attributes, silent HEVC export.\n");
+            }catch(Exception ex){File.WriteAllText(log,"FAIL\n"+ex);Environment.ExitCode=1;}
+        }
+    }
+}
