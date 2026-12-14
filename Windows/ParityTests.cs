@@ -20,6 +20,34 @@ namespace DogSC.Replica {
             Check(Math.Sqrt(real*real+imag*imag)>samples.Length*50,"Missing mixed frequency "+hz);
         }
 
+        static void CheckSpatial(EditDocument doc) {
+            var clone=doc.RenderSnapshot();
+            clone.Style.Left=.5;clone.Style.Ratio="适应";
+            clone.Validate();
+            using(var motion=new MotionEvaluator(clone)){
+                var pose=motion.At(0);
+                Check(pose.X==.75&&pose.ZoomX==2&&pose.ZoomY==1,"Crop transform");
+                var layout=SceneLayout.Make(clone,640,360,pose);
+                var area=EffectRenderer.SourceRect(new OverlayClip {X=.5,Y=0,Width=.5,Height=1},layout,pose);
+                Check(Math.Abs(area.Width-layout.Video.Width)<.001&&Math.Abs(area.Left-layout.Video.Left)<.001,"Cropped overlay mapping");
+            }
+            clone.Style.Left=0;
+            clone.ScreenMotions.Add(new ScreenMotionClip {Start=0,End=3,Focus=new SpatialFocus {Linear=true,Target="fixed",Dimming=.6,Blur=.5}});
+            clone.Subtitles=Subtitle.Parse("1\r\n00:00:00,500 --> 00:00:02,250\r\n你好\r\nHello\r\n\r\n2\r\n00:00:03,000 --> 00:00:05,000\r\nAfter");
+            clone.Validate();
+            var parsed=Subtitle.Parse(Subtitle.Format(clone.Subtitles,4));
+            Check(parsed.Count==2&&parsed[0].Text=="你好\nHello"&&parsed[0].End==2.25&&parsed[1].End==4,"SRT roundtrip");
+            using(var frame=new System.Drawing.Bitmap(320,180))
+            using(var motion=new MotionEvaluator(clone)){
+                using(var g=System.Drawing.Graphics.FromImage(frame))g.Clear(System.Drawing.Color.White);
+                using(var result=SpatialFocus.Apply(frame,clone,motion,motion.At(1.5),1.5)){
+                    Check(result.GetPixel(100,90).R==255&&result.GetPixel(100,1).R<125,"Focus clear region/dimming");
+                }
+                using(var g=System.Drawing.Graphics.FromImage(frame))Subtitle.Render(g,clone,1,320,180);
+                Check(Enumerable.Range(120,45).Any(y=>frame.GetPixel(160,y).R<200),"No visible subtitle");
+            }
+        }
+
         static void CheckMedia(EditDocument doc,string folder) {
             var files=new[]{Path.Combine(folder,"first.mp4"),Path.Combine(folder,"second.mp4")};
             for(int i=0;i<files.Length;i++) {
@@ -116,8 +144,8 @@ namespace DogSC.Replica {
                     string info=p.StandardOutput.ReadToEnd().Trim();p.WaitForExit();
                     Check(p.ExitCode==0&&info=="hevc,120","HEVC output: "+info);
                 }
-                CheckMedia(doc,folder);
-                File.WriteAllText(log,"PASS: mixed tones, camera join/overlay/cuts, markers, non-destructive edits, detached effect copy, placement and snap, attributes, silent HEVC export.\n");
+                CheckSpatial(doc);CheckMedia(doc,folder);
+                File.WriteAllText(log,"PASS: SRT join and rendering, crop projection, 3D focus, mixed tones, camera join/overlay/cuts, markers, non-destructive edits, detached effect copy, placement and snap, attributes, silent HEVC export.\n");
             }catch(Exception ex){File.WriteAllText(log,"FAIL\n"+ex);Environment.ExitCode=1;}
         }
     }

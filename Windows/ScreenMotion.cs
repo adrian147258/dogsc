@@ -13,7 +13,8 @@ namespace DogSC.Replica {
   public ScreenMotionState Copy(){return (ScreenMotionState)MemberwiseClone();}
  }
  public class ScreenMotionClip {
-  internal ScreenMotionClip Copy(){var copy=(ScreenMotionClip)MemberwiseClone();copy.Target=Target.Copy();return copy;}
+  public SpatialFocus Focus;
+  internal ScreenMotionClip Copy(){var copy=(ScreenMotionClip)MemberwiseClone();if(Focus!=null)copy.Focus=Focus.Copy();copy.Target=Target.Copy();return copy;}
   public string Id=Guid.NewGuid().ToString("N");public double Start,End=3,Transition=.7,Return=.7;public string Easing="spring";
   public double? AnimationStart,AnimationEnd;
   public ScreenMotionState Target=new ScreenMotionState {Scale=.85,RotationX=12,RotationY=-18};
@@ -23,7 +24,7 @@ namespace DogSC.Replica {
    s.X=EditDocument.Clamp(s.X,0,1);s.Y=EditDocument.Clamp(s.Y,0,1);s.Scale=EditDocument.Clamp(s.Scale,.25,4);s.RotationX=EditDocument.Clamp(s.RotationX,-60,60);s.RotationY=EditDocument.Clamp(s.RotationY,-60,60);s.RotationZ=EditDocument.Clamp(s.RotationZ,-30,30);s.Perspective=EditDocument.Clamp(s.Perspective,0,2);
   }
   public static void Validate(EditDocument d){if(d.ScreenMotions==null)d.ScreenMotions=new List<ScreenMotionClip>();if(d.ScreenBase!=null)State(d.ScreenBase);double end=0;var ids=new HashSet<string>();
-   foreach(var c in d.ScreenMotions.OrderBy(c=>c==null?0:c.Start)){if(c==null||string.IsNullOrEmpty(c.Id)||!ids.Add(c.Id)||new[]{c.Start,c.End,c.Transition,c.Return}.Any(v=>!EditDocument.Finite(v))||c.Start<end-.0001||c.Start<0||c.End<=c.Start||c.End>d.Length+.01||c.Transition<0||c.Return<0||c.Transition>5||c.Return>5)throw new Exception("屏幕 3D 片段重叠或时间范围无效。");if(c.AnimationStart.HasValue&&(!EditDocument.Finite(c.AnimationStart.Value)||c.AnimationStart.Value<0||c.AnimationStart.Value>c.Start)||c.AnimationEnd.HasValue&&(!EditDocument.Finite(c.AnimationEnd.Value)||c.AnimationEnd.Value<c.End))throw new Exception("屏幕 3D 动画范围无效。");State(c.Target);end=c.End;}
+   foreach(var c in d.ScreenMotions.OrderBy(c=>c==null?0:c.Start)){if(c==null||string.IsNullOrEmpty(c.Id)||!ids.Add(c.Id)||new[]{c.Start,c.End,c.Transition,c.Return}.Any(v=>!EditDocument.Finite(v))||c.Start<end-.0001||c.Start<0||c.End<=c.Start||c.End>d.Length+.01||c.Transition<0||c.Return<0||c.Transition>5||c.Return>5)throw new Exception("屏幕 3D 片段重叠或时间范围无效。");if(c.AnimationStart.HasValue&&(!EditDocument.Finite(c.AnimationStart.Value)||c.AnimationStart.Value<0||c.AnimationStart.Value>c.Start)||c.AnimationEnd.HasValue&&(!EditDocument.Finite(c.AnimationEnd.Value)||c.AnimationEnd.Value<c.End))throw new Exception("屏幕 3D 动画范围无效。");if(c.Focus!=null)c.Focus.Validate();State(c.Target);end=c.End;}
   }
   public static ScreenMotionState Base(EditDocument d){return d.ScreenBase??new ScreenMotionState {X=d.Style.X,Y=d.Style.Y};}
   public static ScreenMotionState At(EditDocument d,double time){var b=Base(d);var c=(d.ScreenMotions??new List<ScreenMotionClip>()).FirstOrDefault(m=>time>=m.Start&&time<m.End);if(c==null)return b;

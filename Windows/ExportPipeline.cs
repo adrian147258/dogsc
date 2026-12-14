@@ -110,7 +110,7 @@ namespace DogSC.Replica {
         // rounded corners using a transparent hole in the same GDI+ scene as preview.
         static bool StaticScene(EditDocument doc, int width, int height, string work, out string extra, out string graph) {
             extra = graph = "";
-            if (doc.Camera.Active || doc.Cuts.Count != 1 || doc.Style.Opening > 0 || doc.Overlays.Count != 0 ||
+            if ((doc.ShowSubtitles && doc.Subtitles.Count>0) || doc.Style.CropWidth<1 || doc.Style.CropHeight<1 || doc.Camera.Active || doc.Cuts.Count != 1 || doc.Style.Opening > 0 || doc.Overlays.Count != 0 ||
                 doc.ScreenMotions.Count != 0 || doc.Zooms.Any(z=>!z.Automatic || doc.Style.AutoZoom) ||
                 (doc.IndependentCursor && doc.Pointer.Count != 0 && doc.Cursor.Asset != "hidden")) return false;
             var layout = SceneLayout.Make(doc, width, height, new Pose());
@@ -156,6 +156,8 @@ namespace DogSC.Replica {
             var size = SceneLayout.OutputSize(doc, height - height%2);
             int width = size[0];
             height = size[1];
+            if(!settings.AudioOnly&&(width<2||height<2||width>16384||height>16384||(long)width*height>67108864))
+                throw new InvalidOperationException("输出画布过大，请调整比例、裁切或分辨率。");
             string work = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(output)), ".dogsc-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(work);
             try {
@@ -201,7 +203,7 @@ namespace DogSC.Replica {
             string args = "-v error -f rawvideo -pixel_format bgra -video_size " + width + "x" + height +
                 " -framerate " + fps + " -i pipe:0" + (doc.Audio ? " " + MediaInput(doc) : "") +
                 OutputArgs(doc,work,1,"",encoder,result);
-            int dw = Math.Min(doc.Width, (int)Math.Ceiling(width*Math.Max(1,doc.Zooms.Select(z=>z.Scale).DefaultIfEmpty(1).Max())));
+            int dw = Math.Min(doc.Width, (int)Math.Ceiling(width/doc.Style.CropWidth*Math.Max(1,doc.Zooms.Select(z=>z.Scale).DefaultIfEmpty(1).Max())));
             dw -= dw%2;
             int dh = Math.Max(2,(int)Math.Round((double)dw*doc.Height/doc.Width/2)*2);
             var input = new byte[checked(dw*dh*4)];
