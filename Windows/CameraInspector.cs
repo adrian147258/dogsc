@@ -16,6 +16,14 @@ namespace DogSC.Replica {
             Toggle("显示摄像头",camera.Visible,v=>camera.Visible=v);
             Toggle("镜像",camera.Mirror,v=>camera.Mirror=v);
             Number("画面延后 / 毫秒",camera.Delay*1000,v=>camera.Delay=EditDocument.Clamp(v/1000,-2,2));
+            InspectorDisclosure("取景与美颜",()=>camera.Mask+" · "+camera.FramingZoom.ToString("0.0")+"×",()=>{
+                Buttons(new[]{"方形","圆形","原始","竖屏"},camera.Mask,v=>{Checkpoint();camera.Mask=v;Changed();BuildInspector();});
+                Slider("取景放大",1,4,camera.FramingZoom,"×",v=>camera.FramingZoom=v);
+                PositionPad(camera.FramingX,camera.FramingY,(x,y)=>{camera.FramingX=x;camera.FramingY=y;});
+                Percent("磨皮",0,1,camera.Smoothing,v=>camera.Smoothing=v);
+                Percent("提亮",0,1,camera.Whitening,v=>camera.Whitening=v);
+                Note("在本机调整相近肤色区域。原视频保持不变。");
+            });
             var clip=selectedOverlay>=0&&selectedOverlay<Doc.Overlays.Count?Doc.Overlays[selectedOverlay]:null;
             if(clip!=null&&clip.Kind=="camera"){
                 Section("摄像运动");

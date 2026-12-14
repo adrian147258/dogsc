@@ -54,6 +54,20 @@ namespace DogSC.Replica {
             var sys=Export(d,root,"system.m4a");
             Assert(Tone(sys,.3,880)>900&&Tone(sys,.3,440)<80,"System isolation");
         }
+        static void Beauty(string root,string red){
+            byte[] source=new byte[36],output=new byte[36];
+            for(int i=0;i<36;i+=4){source[i]=115;source[i+1]=145;source[i+2]=198;source[i+3]=255;}
+            source[17]=154;source[0]=source[1]=source[2]=90;
+            CameraBeauty.Filter(source,output,3,3,1,0);
+            Assert(output[17]<154&&source[17]==154&&output[0]==90,"Edge-aware smoothing");
+            CameraBeauty.Filter(source,output,3,3,0,1);
+            Assert(output[18]>198&&output[0]==90&&output[19]==255,"Chroma gate");
+            string test=Fixture(root,"0xc69173",0,"180x180");
+            var d=StudioMedia.Import(red);d.Camera=new CameraLayout {Source=test,Mask="圆形",Size=.65,Whitening=1,Smoothing=.6,X=.5,Y=.5};
+            string video=Export(d,root,"beauty.mp4");
+            Assert(Pixel(video,.5).G>150&&Pixel(video,.5,110,40).G<30,"Camera filter and mask output");
+        }
+
         public static void Run(){
             var root=Path.Combine(Media.Root,"bin","timeline",Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);var log=Path.Combine(Media.Root,"bin","timeline-results.txt");
@@ -101,8 +115,8 @@ namespace DogSC.Replica {
                 d.Level=false;d.Duck=false;string uncompressed=Export(d,root,"no-duck.m4a");
                 d.Duck=true;string duck=Export(d,root,"duck.m4a");
                 Assert(Tone(duck,.77,440)<Tone(uncompressed,.77,440)*.85,"Speech ducking");
-                TestStems(root,red);
-                File.WriteAllText(log,"PASS: multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
+                TestStems(root,red);Beauty(root,red);
+                File.WriteAllText(log,"PASS: beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
             }catch(Exception ex){Environment.ExitCode=1;File.WriteAllText(log,"FAIL\n"+ex+"\nArtifacts: "+root);}
         }
     }

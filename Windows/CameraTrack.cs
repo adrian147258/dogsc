@@ -14,15 +14,20 @@ using DogSC.Windows;
 namespace DogSC.Replica {
     public sealed class CameraLayout {
         public string Source;
+        public string Mask="方形";
+        public double Smoothing,Whitening,FramingX=.5,FramingY=.5,FramingZoom=1;
         public bool Visible=true, Mirror, Fullscreen;
         public double X=.86,Y=.82,Size=.35,Roundness=.5,Opacity=1,Delay;
         internal CameraLayout Copy(){ return (CameraLayout)MemberwiseClone(); }
 
         internal void Validate() {
-            if (new[]{X,Y,Size,Roundness,Opacity,Delay}.Any(v=>!EditDocument.Finite(v)))
+            if (new[]{X,Y,Size,Roundness,Opacity,Delay,Smoothing,Whitening,FramingX,FramingY,FramingZoom}.Any(v=>!EditDocument.Finite(v)))
                 throw new InvalidDataException("摄像头布局参数无效。");
             if (!string.IsNullOrEmpty(Source) && (!Path.IsPathRooted(Source)||!File.Exists(Source)))
                 throw new FileNotFoundException("找不到摄像头素材。请恢复原文件。");
+            Smoothing=EditDocument.Clamp(Smoothing,0,1);Whitening=EditDocument.Clamp(Whitening,0,1);
+            FramingX=EditDocument.Clamp(FramingX,0,1);FramingY=EditDocument.Clamp(FramingY,0,1);
+            FramingZoom=EditDocument.Clamp(FramingZoom,1,4);
             X=EditDocument.Clamp(X,0,1);Y=EditDocument.Clamp(Y,0,1);
             Size=EditDocument.Clamp(Size,.05,1);Roundness=EditDocument.Clamp(Roundness,0,.5);
             Opacity=EditDocument.Clamp(Opacity,0,1);Delay=EditDocument.Clamp(Delay,-2,2);
@@ -46,18 +51,26 @@ namespace DogSC.Replica {
             var image=motion.CameraFrame(Source,source);
             if (image==null) return;
             int edge=Math.Max(2,(int)Math.Round(Math.Min(width,height)*size));
+            double aspect=Mask=="原始"?(double)image.Width/image.Height:Mask=="竖屏"?9.0/16:1;
+            int rw=Math.Max(2,(int)Math.Round(edge*Math.Min(1,aspect)));
+            int rh=Math.Max(2,(int)Math.Round(edge/Math.Max(1,aspect)));
             var rect=Fullscreen ? new Rectangle(0,0,width,height) :
-                new Rectangle((int)Math.Round((width-edge)*x),(int)Math.Round((height-edge)*y),edge,edge);
-            double scale=Math.Max((double)rect.Width/image.Width,(double)rect.Height/image.Height);
+                new Rectangle((int)Math.Round((width-rw)*x),(int)Math.Round((height-rh)*y),rw,rh);
+            double scale=FramingZoom*Math.Max((double)rect.Width/image.Width,(double)rect.Height/image.Height);
             float w=(float)(rect.Width/scale),h=(float)(rect.Height/scale);
+            var crop=new RectangleF((float)((image.Width-w)*FramingX),(float)((image.Height-h)*FramingY),w,h);
+            if(Smoothing>0||Whitening>0){
+                image=motion.Beauty.Prepare(image,crop,rect.Size,this);
+                crop=new RectangleF(0,0,image.Width,image.Height);
+            }
             var state=g.Save();
             try {
                 if (Mirror) { g.TranslateTransform(rect.Left+rect.Right,0);g.ScaleTransform(-1,1); }
-                using(var mask=StudioRenderer.Round(rect,Fullscreen?0:(float)(edge*round)))
+                using(var mask=StudioRenderer.Round(rect,Fullscreen?0:(float)(Math.Min(rw,rh)*(Mask=="圆形"?.5:round))))
                 using(var attrs=new ImageAttributes()) {
                     g.SetClip(mask,CombineMode.Intersect);
                     var matrix=new ColorMatrix();matrix.Matrix33=(float)alpha;attrs.SetColorMatrix(matrix);
-                    g.DrawImage(image,rect,(image.Width-w)/2,(image.Height-h)/2,w,h,GraphicsUnit.Pixel,attrs);
+                    g.DrawImage(image,rect,crop.X,crop.Y,crop.Width,crop.Height,GraphicsUnit.Pixel,attrs);
                 }
             } finally { g.Restore(state); }
         }
@@ -65,6 +78,7 @@ namespace DogSC.Replica {
 
     public partial class MotionEvaluator {
         CameraReader cameraReader;
+        internal readonly CameraBeauty Beauty=new CameraBeauty();
         internal CancellationToken RenderToken;
         internal Bitmap CameraFrame(string file,double seconds) {
             if (cameraReader==null)cameraReader=new CameraReader(file,RenderToken);

@@ -50,7 +50,7 @@ namespace DogSC.Replica {
    return pose;
   }
   public IEnumerable<PointerSample> RecentClicks(double time,double duration){double t=time-doc.Cursor.TimeOffset;int lo=0,hi=clicks.Length;while(lo<hi){int mid=(lo+hi)/2;if(clicks[mid].Time<=t-duration)lo=mid+1;else hi=mid;}for(int i=lo;i<clicks.Length&&clicks[i].Time<=t;i++)yield return clicks[i];}
-  public void Dispose(){CloseLayers();if(cameraReader!=null)cameraReader.Dispose();foreach(var image in images.Values)image.Dispose();images.Clear();}
+  public void Dispose(){Beauty.Dispose();CloseLayers();if(cameraReader!=null)cameraReader.Dispose();foreach(var image in images.Values)image.Dispose();images.Clear();}
  }
  static class EffectModels {
   public static void Validate(EditDocument doc){if(doc.Cursor==null)doc.Cursor=new CursorSettings();if(doc.Overlays==null)doc.Overlays=new List<OverlayClip>();var c=doc.Cursor;
