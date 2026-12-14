@@ -114,10 +114,11 @@ namespace DogSC.Replica {
  static class ReplicaProgram {
   [STAThread] public static void Main(string[] args){
    // Keep command-line media checks independent of WPF initialization.
+   if(args.Contains("--editor-test")){EditorTests.Run();return;}
    if(args.Contains("--parity-test")){ParityTests.Run();return;}
    if(args.Contains("--motion-stability-test")){MotionStabilityTests.Run();return;}
    if(args.Contains("--export-correctness-test")){ExportCorrectnessTests.Run();return;}
-   if(args.Contains("--export-performance-test")){ExportPerformanceTests.Run(args.Contains("--no-shadow"));return;}
+   if(args.Contains("--export-performance-test")){ExportPerformanceTests.Run(args);return;}
    if(args.Contains("--effects-core-test")){
     string folder=Path.Combine(Media.Root,"bin","effects-core",Guid.NewGuid().ToString("N"));
     EffectsTests.Run(folder);File.Copy(Path.Combine(folder,"core-results.txt"),Path.Combine(Media.Root,"bin","effects-core-results.txt"),true);return;
@@ -125,11 +126,16 @@ namespace DogSC.Replica {
    RunDesktop(args);
   }
   static void RunDesktop(string[] args){
-   try{Native.SetProcessDPIAware();if(args.Contains("--update-test")){UpdateTests.Run();return;}if(args.Contains("--editor-test")){EditorTests.Run();return;}if(args.Contains("--smoke-test")){SmokeTest.Run();return;}
+   try{Native.SetProcessDPIAware();if(args.Contains("--update-test")){UpdateTests.Run();return;}if(args.Contains("--smoke-test")){SmokeTest.Run();return;}
     var app=new Application();app.ShutdownMode=ShutdownMode.OnMainWindowClose;app.DispatcherUnhandledException+=(s,e)=>{File.WriteAllText(Path.Combine(Media.Root,"bin","last-error.txt"),e.Exception.ToString());if(app.MainWindow!=null&&app.MainWindow.IsVisible)AppDialogs.Notice(app.MainWindow,"操作失败",e.Exception.Message);else MessageBox.Show(e.Exception.Message,"DogSC");e.Handled=true;};
     bool memoTest=args.Contains("--memo-test");string testFolder=Path.Combine(Media.Root,"bin","memo-test",Guid.NewGuid().ToString("N"));
     var studio=new Studio(memoTest?Path.Combine(testFolder,"memo.json"):null);app.MainWindow=studio.Window;
-    if(args.Contains("--playback-rate-test"))studio.Window.Loaded+=async(s,e)=>{try{await studio.VerifyPlaybackRate(Path.Combine(Media.Root,"bin","playback-rate-test",Guid.NewGuid().ToString("N")));}catch(Exception ex){File.WriteAllText(Path.Combine(Media.Root,"bin","playback-rate-results.txt"),"FAIL\n"+ex);Environment.ExitCode=1;}app.Shutdown();};
+    if(args.Contains("--parity-ui-test"))studio.Window.Loaded+=async(s,e)=>{
+     try{await studio.VerifyParityUI();}
+     catch(Exception ex){File.WriteAllText(Path.Combine(Media.Root,"bin","parity-ui-results.txt"),"FAIL\n"+ex);Environment.ExitCode=1;}
+     app.Shutdown();
+    };
+    else if(args.Contains("--playback-rate-test"))studio.Window.Loaded+=async(s,e)=>{try{await studio.VerifyPlaybackRate(Path.Combine(Media.Root,"bin","playback-rate-test",Guid.NewGuid().ToString("N")));}catch(Exception ex){File.WriteAllText(Path.Combine(Media.Root,"bin","playback-rate-results.txt"),"FAIL\n"+ex);Environment.ExitCode=1;}app.Shutdown();};
     else if(args.Contains("--dialog-test"))studio.Window.Loaded+=async(s,e)=>{string folder=Path.Combine(Media.Root,"bin","dialog-test",Guid.NewGuid().ToString("N"));string log=Path.Combine(Media.Root,"bin","dialog-results.txt");try{await studio.VerifyDialogInteractions(folder);File.WriteAllText(log,File.ReadAllText(Path.Combine(folder,"dialog-results.txt"))+"Artifacts: "+folder+"\n");}catch(Exception ex){File.WriteAllText(log,"FAIL\n"+ex+"\nArtifacts: "+folder);Environment.ExitCode=1;}app.Shutdown();};
     else if(args.Contains("--visual-test"))studio.Window.Loaded+=async(s,e)=>{string folder=Path.Combine(Media.Root,"bin","visual-test",Guid.NewGuid().ToString("N"));string log=Path.Combine(Media.Root,"bin","visual-results.txt");try{await studio.VerifyVisualPolish(folder,args.Contains("--snapshot-only"));File.WriteAllText(log,File.ReadAllText(Path.Combine(folder,"visual-results.txt"))+"Artifacts: "+folder+"\n");}catch(Exception ex){File.WriteAllText(log,"FAIL\n"+ex+"\nArtifacts: "+folder);Environment.ExitCode=1;}app.Shutdown();};
     else if(args.Contains("--pause-guard-test"))studio.Window.Loaded+=async(s,e)=>{string folder=Path.Combine(Media.Root,"bin","pause-guard-test",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);string log=Path.Combine(Media.Root,"bin","pause-guard-results.txt");try{await new RecorderWindow(studio).VerifyPause(60,folder,true,true);File.WriteAllText(log,File.ReadAllText(Path.Combine(folder,"pause-results.txt")));}catch(Exception ex){File.WriteAllText(log,"FAIL\n"+ex);Environment.ExitCode=1;}app.Shutdown();};

@@ -1,0 +1,146 @@
+{
+  "base": "22a76d56117b48da4cdc0c98a53705823c1f6d22",
+  "head": "8c80c629737d571e678b8e4372882e3d10ec6714",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "encoder": "CPU libx264 veryfast CRF 18 yuv420p",
+  "cases": {
+    "clean": {
+      "before": {
+        "times": [
+          1.9,
+          1.564,
+          1.578,
+          1.551
+        ],
+        "bytes": 1480438,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        "warmup": 1.941,
+        "median": 1.571,
+        "ssim": 0.996282,
+        "psnr": 43.855608
+      },
+      "after": {
+        "times": [
+          0.847,
+          0.809,
+          0.799,
+          0.763
+        ],
+        "bytes": 1548068,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        "warmup": 0.865,
+        "median": 0.804,
+        "ssim": 0.997171,
+        "psnr": 46.712343
+      },
+      "time_reduction_pct": 48.82,
+      "same_frame_count": true
+    },
+    "default": {
+      "before": {
+        "times": [
+          1.755,
+          1.502,
+          1.366,
+          1.49
+        ],
+        "bytes": 766259,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        "warmup": 1.51,
+        "median": 1.496
+      },
+      "after": {
+        "times": [
+          1.389,
+          1.472,
+          1.501,
+          1.363
+        ],
+        "bytes": 795991,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        "warmup": 1.45,
+        "median": 1.4305
+      },
+      "time_reduction_pct": 4.38,
+      "same_frame_count": true
+    },
+    "motion": {
+      "before": {
+        "times": [
+          2.095,
+          2.045,
+          2.151,
+          2.024
+        ],
+        "bytes": 925007,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "2.966667",
+          "nb_frames": "89"
+        },
+        "warmup": 1.94,
+        "median": 2.07
+      },
+      "after": {
+        "times": [
+          1.642,
+          1.45,
+          1.844,
+          1.65
+        ],
+        "bytes": 933887,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        "warmup": 1.53,
+        "median": 1.646
+      },
+      "time_reduction_pct": null,
+      "same_frame_count": false
+    }
+  },
+  "fixture_sha256": "3e4489ab2b254a4bd8db5fbe4b79e29c1f4437ba6cb0461d4ed55117c3d315f9"
+}

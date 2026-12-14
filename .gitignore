@@ -26,3 +26,8 @@ DerivedData/
 *.pem
 *.key
 .vs/
+
+/Windows/bin/
+/Windows/tools/
+/Windows/recordings/
+*.m4a

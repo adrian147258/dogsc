@@ -38,7 +38,7 @@ def compile_version(version):
                      ['ExportPipeline', 'TimelineEdits', 'CameraTrack', 'SpatialFocus', 'Subtitles'])
     output = OUT / 'bin' / (version + '.exe')
     if os.name == 'nt':
-        compiler = [str(Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe')]
+        compiler = [str(Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'), '-codepage:65001']
     elif 'MCS_EXE' in os.environ:
         compiler = ['mono', os.environ['MCS_EXE']]
     else:
@@ -88,8 +88,10 @@ for scene, group in report['cases'].items():
                     '-i', OUT / (scene + '-' + version + '4.mp4'),
                     '-lavfi', metric, '-an', '-f', 'null', '-')
                 case[metric] = float(re.search(pattern, line).group(1))
-    group['time_reduction_pct'] = round(100*(1-group['after']['median']/group['before']['median']), 2)
-    group['same_frame_count'] = group['before']['stream']['nb_frames'] == group['after']['stream']['nb_frames']
+    before, after = (group[v] for v in ('before', 'after'))
+    group['same_frame_count'] = before['stream']['nb_frames'] == after['stream']['nb_frames']
+    group['time_reduction_pct'] = (round(100*(1-after['median']/before['median']), 2)
+                                   if before['stream'] == after['stream'] else None)
 report['fixture_sha256'] = hashlib.sha256((OUT / 'fixture.mp4').read_bytes()).hexdigest()
 (OUT / 'measurements.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 print('Results in', OUT)
