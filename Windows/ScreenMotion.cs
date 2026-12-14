@@ -13,6 +13,7 @@ namespace DogSC.Replica {
   public ScreenMotionState Copy(){return (ScreenMotionState)MemberwiseClone();}
  }
  public class ScreenMotionClip {
+  internal ScreenMotionClip Copy(){var copy=(ScreenMotionClip)MemberwiseClone();copy.Target=Target.Copy();return copy;}
   public string Id=Guid.NewGuid().ToString("N");public double Start,End=3,Transition=.7,Return=.7;public string Easing="spring";
   public double? AnimationStart,AnimationEnd;
   public ScreenMotionState Target=new ScreenMotionState {Scale=.85,RotationX=12,RotationY=-18};

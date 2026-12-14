@@ -55,6 +55,11 @@ namespace DogSC.Replica {
                 var soft=doc.Overlays[softCopy.Paste(doc,2,null)];
                 Check(soft.Id!=blur.Id&&soft.Intensity==.8&&soft.End==3,"Softening copy");
                 doc.Validate();
+                var snapshot=doc.RenderSnapshot();
+                snapshot.ScreenMotions[0].Target.X=.8;snapshot.Zooms[0].Scale=3;
+                snapshot.Style.Volume=0;snapshot.Cuts[0].Speed=2;snapshot.Overlays[0].Width=1;
+                Check(doc.ScreenMotions[0].Target.X!=.8&&doc.Zooms[0].Scale==2&&doc.Style.Volume==1&&
+                    doc.Cuts[0].Speed==1&&doc.Overlays[0].Width==.6,"Render snapshot mutates editor");
                 doc.Overlays.Clear();doc.ScreenMotions.Clear();doc.Zooms.Clear();
                 string hevc=Path.Combine(folder,"hevc.mp4");
                 StudioRenderer.Export(doc,hevc,180,30,(x,s)=>{},CancellationToken.None,null,new ExportSettings {Hevc=true,Quality=0});

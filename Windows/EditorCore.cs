@@ -15,9 +15,9 @@ using System.Web.Script.Serialization;
 using DogSC.Windows;
 
 namespace DogSC.Replica {
- public class Cut { public double Start; public double End; public double Speed=1; public double Length { get { return (End-Start)/Speed; } } }
- public class Zoom { public double Start; public double End; public double Scale=1.6; public double X=.5; public double Y=.5; public bool Automatic; public double Transition=.7; public string Easing="spring"; }
- public class Appearance {
+ public class Cut { internal Cut Copy(){return (Cut)MemberwiseClone();} public double Start; public double End; public double Speed=1; public double Length { get { return (End-Start)/Speed; } } }
+ public class Zoom { internal Zoom Copy(){return (Zoom)MemberwiseClone();} public double Start; public double End; public double Scale=1.6; public double X=.5; public double Y=.5; public bool Automatic; public double Transition=.7; public string Easing="spring"; }
+ public class Appearance { internal Appearance Copy(){return (Appearance)MemberwiseClone();}
   public string Ratio="16:9"; public string Background="dots"; public string ImagePath="";
   public string ColorA="#F5F6F7"; public string ColorB="#F5F6F7";
   public double Padding=70; public double Radius=16; public double Shadow=25; public double Border=0;
@@ -34,6 +34,18 @@ namespace DogSC.Replica {
   public ScreenMotionState ScreenBase;public List<ScreenMotionClip> ScreenMotions=new List<ScreenMotionClip>();
   public double Length { get { return Cuts.Sum(c=>c.Length); } }
   public static JavaScriptSerializer Serializer() { return new JavaScriptSerializer { MaxJsonLength=int.MaxValue }; }
+  // Pointer samples and embedded image strings are immutable after capture.
+  // Copy editable state without JSON/base64 round-trips on the dispatcher.
+  public EditDocument RenderSnapshot() {
+   var result=(EditDocument)MemberwiseClone();
+   result.Style=Style.Copy();result.Cursor=Cursor.Copy();
+   result.Cuts=Cuts.Select(c=>c.Copy()).ToList();
+   result.Zooms=Zooms.Select(z=>z.Copy()).ToList();
+   result.ScreenBase=ScreenBase==null?null:ScreenBase.Copy();
+   result.ScreenMotions=ScreenMotions.Select(c=>c.Copy()).ToList();
+   result.Overlays=Overlays.Select(o=>o.Copy()).ToList();
+   return result;
+  }
   public string Serialize() { return Serializer().Serialize(this); }
   public static EditDocument Deserialize(string text) { return Serializer().Deserialize<EditDocument>(text); }
   public void Save(string path) {

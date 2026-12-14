@@ -12,11 +12,13 @@ using DogSC.Windows;
 
 namespace DogSC.Replica {
  public class CursorSettings {
+  internal CursorSettings Copy(){return (CursorSettings)MemberwiseClone();}
   public string Asset="automatic",ClickEffect="ripple",ClickColor="#4A90E2";
   public double Size=1.25,IdleDelay=1.2,ClickOpacity=.8,ClickScale=1,Smoothing=.65,TimeOffset=0,TiltStrength=2;
   public bool HideWhenIdle=false,Tilt=false;
  }
  public class OverlayClip {
+  internal OverlayClip Copy(){return (OverlayClip)MemberwiseClone();}
   public string Id=Guid.NewGuid().ToString("N"),Kind="blur",Name="柔化",ImageData="";
   public int ImageWidth=1,ImageHeight=1;
   public double Start,End=3,X=.35,Y=.39,Width=.30,Height=.22;
