@@ -196,6 +196,27 @@ namespace DogSC.Replica {
             return checked((int)Math.Ceiling(time*fps-1e-7));
         }
 
+        // The pipe and GDI+ share a buffer for the lifetime of the render. Dispose
+        // the native image before unpinning, including on cancellation or failure.
+        sealed class VideoBuffer:IDisposable {
+            public readonly byte[] Bytes;
+            public readonly Bitmap Image;
+            GCHandle pin;
+
+            public VideoBuffer(int width,int height) {
+                Bytes=new byte[checked(width*height*4)];
+                pin=GCHandle.Alloc(Bytes,GCHandleType.Pinned);
+                try{
+                    Image=new Bitmap(width,height,width*4,PixelFormat.Format32bppPArgb,pin.AddrOfPinnedObject());
+                }catch{pin.Free();throw;}
+            }
+
+            public void Dispose() {
+                try{Image.Dispose();}
+                finally{if(pin.IsAllocated)pin.Free();}
+            }
+        }
+
         // Seek the decoder for each cut, with a bounded frame buffer even for
         // reverse-ordered cuts. Never encode/decode an intermediate timeline.
         static void RenderTimeline(EditDocument doc,int width,int height,int fps,string work,string encoder,
@@ -206,16 +227,15 @@ namespace DogSC.Replica {
             int dw = Math.Min(doc.Width, (int)Math.Ceiling(width/doc.Style.CropWidth*Math.Max(1,doc.Zooms.Select(z=>z.Scale).DefaultIfEmpty(1).Max())));
             dw -= dw%2;
             int dh = Math.Max(2,(int)Math.Round((double)dw*doc.Height/doc.Width/2)*2);
-            var input = new byte[checked(dw*dh*4)];
-            var output = new byte[checked(width*height*4)];
-            using (var source = new Bitmap(dw,dh,PixelFormat.Format32bppArgb))
-            using (var canvas = new Bitmap(width,height,PixelFormat.Format32bppArgb))
-            using (var g = Graphics.FromImage(canvas))
+            using (var source = new VideoBuffer(dw,dh))
+            using (var canvas = new VideoBuffer(width,height))
+            using (var g = Graphics.FromImage(canvas.Image))
             using (var wall = doc.Style.Background=="image" && File.Exists(doc.Style.ImagePath) ? Image.FromFile(doc.Style.ImagePath) : null)
             using (var cache = new SceneCache(doc,width,height,wall))
             using (var motion = new MotionEvaluator(doc))
             using (var writer = Media.Start("ffmpeg",args,false))
             using (token.Register(()=>Kill(writer))) {
+                var input=source.Bytes;var output=canvas.Bytes;
                 motion.RenderToken = token;
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -242,11 +262,8 @@ namespace DogSC.Replica {
                                     while (filled<input.Length && (count=reader.StandardOutput.BaseStream.Read(input,filled,input.Length-filled))>0) filled+=count;
                                     token.ThrowIfCancellationRequested();
                                     if (filled != input.Length) throw new IOException("解码帧不完整。"+decodeErrors.Result);
-                                    var data = source.LockBits(new Rectangle(0,0,dw,dh), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
-                                    try { Marshal.Copy(input,0,data.Scan0,input.Length); } finally { source.UnlockBits(data); }
-                                    cache.Render(g,source,doc,motion,frame/(double)fps,width,height,wall,canvas);
-                                    data = canvas.LockBits(new Rectangle(0,0,width,height),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
-                                    try { Marshal.Copy(data.Scan0,output,0,output.Length); } finally { canvas.UnlockBits(data); }
+                                    cache.Render(g,source.Image,doc,motion,frame/(double)fps,width,height,wall,canvas.Image);
+                                    g.Flush(FlushIntention.Sync);
                                     writer.StandardInput.BaseStream.Write(output,0,output.Length);
                                     if (++frame%15==0) progress(.1+.88*frame/total,stage);
                                 }
