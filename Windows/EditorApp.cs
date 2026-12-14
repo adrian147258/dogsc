@@ -103,7 +103,7 @@ namespace DogSC.Replica {
    Bind("PreviewQuality",SelectPreviewQuality);Bind("Export",Export);Bind("Presets",Presets);Bind("Ratio",Ratios);Bind("FitCanvas",()=>{if(Doc!=null){Checkpoint();Doc.Style.Scale=1;Doc.Style.X=Doc.Style.Y=.5;Changed();BuildInspector();}});
    Bind("Theme",Theme);Bind("Snap",()=>{snap=!snap;Find<Button>("Snap").Background=UI.Brush(snap?"#E3F2EB":"#F4F4F5");});
    Find<Slider>("TimelineScale").ValueChanged+=(s,e)=>DrawTimeline();
-   Window.SizeChanged+=(s,e)=>DrawTimeline();Find<Grid>("Stage").SizeChanged+=(s,e)=>{if(Doc!=null&&!playing)RefreshPreview();};Window.AllowDrop=true;Window.Drop+=async(s,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null&&files.Length>0){
+   Window.SizeChanged+=(s,e)=>DrawTimeline();Find<Grid>("Stage").PreviewMouseLeftButtonDown+=EditAtPoint;Find<Grid>("Stage").SizeChanged+=(s,e)=>{if(Doc!=null&&!playing)RefreshPreview();};Window.AllowDrop=true;Window.Drop+=async(s,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null&&files.Length>0){
      if(Doc!=null&&(Keyboard.Modifiers&ModifierKeys.Shift)!=0)await ImportClips(files,"append");
      else {await Load(files[0]);if(files.Length>1&&Doc!=null&&Doc.Source==files[0])await ImportClips(files.Skip(1).ToArray(),"append");}
     }};
@@ -138,12 +138,12 @@ namespace DogSC.Replica {
      string json=File.ReadAllText(path);if(json.Contains("dogsc-windows-editor")){d=ProjectFolder.Read(path,json);saved=path;}
      else {var old=Project.Load(path);d=await Task.Run(()=>StudioMedia.Import(Path.Combine(Path.GetDirectoryName(path),old.Video)));d.Pointer=old.Pointer;d.GenerateZooms();}
     }else d=await Task.Run(()=>StudioMedia.Import(path));
-    ReleaseMix();cutImages.Clear();cutWaves.Clear();selectedLane=-1;Doc=d;FilePath=saved;undo.Clear();redo.Clear();dirty=false;position=0;selectedCut=selectedZoom=selectedOverlay=selectedScreen=-1;cachedFrame=null;thumbs.Clear();waveform=null;waveformView=false;if(motion!=null)motion.Dispose();motion=new MotionEvaluator(Doc);
+    ReleaseMix();cutImages.Clear();cutWaves.Clear();titleIndex=selectedLane=-1;Doc=d;FilePath=saved;undo.Clear();redo.Clear();dirty=false;position=0;selectedCut=selectedZoom=selectedOverlay=selectedScreen=-1;cachedFrame=null;thumbs.Clear();waveform=null;waveformView=false;if(motion!=null)motion.Dispose();motion=new MotionEvaluator(Doc);
     audio.Open(new Uri(Doc.Source));audio.Volume=Doc.Style.Volume;audio.MediaFailed+=(s,e)=>Status("音频预览不可用；视频预览与导出仍可使用。");
     Update();BuildInspector();DrawTimeline();await RequestPreview();Status("已打开 · "+Doc.Width+" × "+Doc.Height+" · "+UI.Time(Doc.Duration));LoadThumbnails();
    }catch(Exception ex){Error(ex);}
   }
-  public void SetDocument(EditDocument d){ReleaseMix();cutImages.Clear();cutWaves.Clear();selectedLane=-1;Doc=d;motion=new MotionEvaluator(d);position=0;dirty=false;thumbs.Clear();waveform=null;waveformView=false;Update();BuildInspector();DrawTimeline();RefreshPreview();LoadThumbnails();}
+  public void SetDocument(EditDocument d){ReleaseMix();cutImages.Clear();cutWaves.Clear();titleIndex=selectedLane=-1;Doc=d;motion=new MotionEvaluator(d);position=0;dirty=false;thumbs.Clear();waveform=null;waveformView=false;Update();BuildInspector();DrawTimeline();RefreshPreview();LoadThumbnails();}
   async void LoadThumbnails(){if(Doc==null||recordingWorkSuspended)return;if(thumbnailWork!=null)thumbnailWork.Cancel();var work=new CancellationTokenSource();thumbnailWork=work;var token=work.Token;thumbnailJobs++;var doc=Doc;try{for(int i=thumbs.Count;i<8;i++){token.ThrowIfCancellationRequested();double t=Math.Min(doc.Duration-.05,doc.Duration*i/8);var b=await Task.Run(()=>UI.Image(StudioMedia.Frame(doc.Source,t,200,token)));token.ThrowIfCancellationRequested();if(Doc==null||Doc.Source!=doc.Source)return;thumbs.Add(b);DrawTimeline();}var wave=await Task.Run(()=>ReadWaveform(doc,token));token.ThrowIfCancellationRequested();if(Doc!=null&&Doc.Source==doc.Source){waveform=wave;DrawTimeline();await ExtraThumbnails(doc,token);}}catch{}finally{thumbnailJobs--;if(thumbnailWork==work)thumbnailWork=null;work.Dispose();}}
   async void Open(){var dlg=new Microsoft.Win32.OpenFileDialog {Filter="视频或 Windows 项目|*.mp4;*.mov;*.mkv;*.webm;*.dogscwin|所有文件|*.*"};if(dlg.ShowDialog(Window)==true)await Load(dlg.FileName);}
   bool Save(){if(Doc==null)return true;try{if(FilePath==null){var dlg=new Microsoft.Win32.SaveFileDialog {Filter="DogSC Windows 项目|*.dogscwin",FileName=Doc.Name+".dogscwin"};if(dlg.ShowDialog(Window)!=true)return false;FilePath=dlg.FileName;}ProjectFolder.Save(Doc,FilePath);dirty=false;Update();Status("项目已保存 · "+FilePath);return true;}catch(Exception ex){Error(ex);return false;}}
@@ -166,7 +166,7 @@ namespace DogSC.Replica {
   void Toggle(string label,bool value,Action<bool> set){var check=new CheckBox {FontSize=13,Content=label,IsChecked=value,Foreground=UI.Brush(dark?"#DCE0E0":"#545D62")};check.Click+=(s,e)=>{Checkpoint();set(check.IsChecked==true);Changed();};inspector.Children.Add(check);}
   void Number(string label,double value,Action<double> change){PolishedNumber(label,value,change);}
   void PositionPad(double x,double y,Action<double,double> set){PolishedPosition(x,y,set);}
-  void BuildInspector(){PrepareInspector();inspector.Children.Clear();UpdateInspectorHeading();if(Doc==null){Note("打开视频或完成录制后，在这里调整画面和运镜。");return;}var a=Doc.Style;if(selectedCut>=0&&selectedCut<Doc.Cuts.Count){CutInspector(Doc.Cuts[selectedCut]);return;}if(tab=="素材"){MediaInspector();return;}if(tab=="字幕"){SubtitleInspector();return;}if(tab=="摄像头"){BuildCameraInspector();return;}if(tab=="贴图"||tab=="柔化"){BuildOverlayInspector();return;}if(tab=="光标"){BuildCursorInspector();return;}
+  void BuildInspector(){PrepareInspector();inspector.Children.Clear();UpdateInspectorHeading();if(Doc==null){Note("打开视频或完成录制后，在这里调整画面和运镜。");return;}var a=Doc.Style;if(selectedCut>=0&&selectedCut<Doc.Cuts.Count){CutInspector(Doc.Cuts[selectedCut]);return;}if(tab=="素材"){MediaInspector();return;}if(tab=="动效"){TitleInspector();return;}if(tab=="字幕"){SubtitleInspector();return;}if(tab=="摄像头"){BuildCameraInspector();return;}if(tab=="贴图"||tab=="柔化"){BuildOverlayInspector();return;}if(tab=="光标"){BuildCursorInspector();return;}
    if(tab=="画面"){
     Buttons(new[]{"背景","布局","样机"},frameTab,v=>{frameTab=v;BuildInspector();});
     if(frameTab=="布局"){Section("画面留白");Slider("边距",0,180,a.Padding,"",v=>a.Padding=v);Section("位置与大小");PositionPad(a.X,a.Y,SetStylePosition);Slider("素材缩放",.5,1.5,a.Scale,"×",v=>a.Scale=v);InspectorResetLayout(()=>{Checkpoint();SetStylePosition(.5,.5);a.Scale=1;Changed();BuildInspector();});Section("圆角、描边与阴影");Slider("内容圆角",0,60,a.Radius,"",v=>a.Radius=v);Slider("外描边",0,8,a.Border,"",v=>a.Border=v);Slider("阴影强度",0,60,a.Shadow,"",v=>a.Shadow=v);CropInspector(a);}
@@ -175,7 +175,7 @@ namespace DogSC.Replica {
    }else if(tab=="运镜"){
     Buttons(new[]{"缩放","屏幕 3D"},motionTab,v=>{motionTab=v;selectedScreen=selectedZoom=-1;DrawTimeline();BuildInspector();});if(motionTab=="屏幕 3D"){BuildScreenMotionInspector();return;}
     Toggle("启用自动缩放",a.AutoZoom,v=>a.AutoZoom=v);Toggle("自动跟随鼠标",a.Follow,v=>a.Follow=v);Slider("自动缩放倍率",1,3,a.ZoomScale,"×",v=>{a.ZoomScale=v;foreach(var z in Doc.Zooms.Where(z=>z.Automatic))z.Scale=v;});inspector.Children.Add(UI.Button("重新生成自动运镜",()=>{Checkpoint();Doc.GenerateZooms();Changed();BuildInspector();}));
-    if(selectedZoom>=0&&selectedZoom<Doc.Zooms.Count){var z=Doc.Zooms[selectedZoom];Section(z.Automatic?"自动缩放片段":"手动缩放片段");Number("开始 / 秒",z.Start,v=>z.Start=EditDocument.Clamp(v,0,z.End-.05));Number("结束 / 秒",z.End,v=>z.End=EditDocument.Clamp(v,z.Start+.05,Doc.Length));Slider("目标大小",1,3,z.Scale,"×",v=>z.Scale=v);Slider("过渡时长",.05,2,z.Transition," 秒",v=>z.Transition=v);if(!z.Automatic){Section("缩放焦点");PositionPad(z.X,z.Y,(x,y)=>{z.X=x;z.Y=y;});}FocusInspector(z.Focus,f=>z.Focus=f,false);}
+    if(selectedZoom>=0&&selectedZoom<Doc.Zooms.Count){var z=Doc.Zooms[selectedZoom];Section(z.Automatic?"自动缩放片段":"手动缩放片段");Number("开始 / 秒",z.Start,v=>z.Start=EditDocument.Clamp(v,0,z.End-.05));Number("结束 / 秒",z.End,v=>z.End=EditDocument.Clamp(v,z.Start+.05,Doc.Length));Slider("目标大小",1,3,z.Scale,"×",v=>z.Scale=v);Slider("过渡时长",.05,2,z.Transition," 秒",v=>z.Transition=v);if(!z.Automatic){Toggle("整段缓缓推进",z.Push,v=>z.Push=v);Section("缩放焦点");PositionPad(z.X,z.Y,(x,y)=>{z.X=x;z.Y=y;});}FocusInspector(z.Focus,f=>z.Focus=f,false);}
     else{Note(Doc.Pointer.Count==0?"当前素材没有鼠标轨迹，可添加手动缩放，并调整焦点。":"点击时间线上的缩放片段，可以修改范围、倍率和过渡时长。");inspector.Children.Add(UI.Button("＋ 添加手动缩放",AddZoom));}
    }else if(tab=="开场"){Section("开场动效");Buttons(new[]{"无","轻柔进入"},a.Opening>0?"轻柔进入":"无",v=>{Checkpoint();a.Opening=v=="无"?0:.8;Changed();BuildInspector();});if(a.Opening>0)Slider("动效时长",.2,2,a.Opening," 秒",v=>a.Opening=v);Note("淡入与轻微缩放会同时用于播放预览和导出。");}
    else if(tab=="声音"){SoundInspector();}
@@ -200,7 +200,7 @@ namespace DogSC.Replica {
     if(tab=="运镜"&&motionTab=="缩放"&&selectedZoom>=0&&selectedZoom<snapshot.Zooms.Count){
      var selected=snapshot.Zooms[selectedZoom];
      if(!selected.Automatic&&time>=selected.Start&&time<selected.End){
-      selected.Start=time-1;selected.End=time+1;selected.Transition=.01;
+      selected.Push=false;selected.Start=time-1;selected.End=time+1;selected.Transition=.01;
      }
     }int i;double source=snapshot.SourceTime(time,out i);var asset=snapshot.AssetOf(snapshot.Cuts[i]);var result=await Task.Run(()=>{
      // Keep the native source pixels for paused inspection and zoomed text.

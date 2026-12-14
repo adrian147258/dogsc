@@ -116,7 +116,7 @@ namespace DogSC.Replica {
         // rounded corners using a transparent hole in the same GDI+ scene as preview.
         static bool StaticScene(EditDocument doc, int width, int height, string work, out string extra, out string graph) {
             extra = graph = "";
-            if (doc.MultiSource || doc.Lanes.Any(l=>l.Video&&!l.Hidden) || (doc.ShowSubtitles && doc.Subtitles.Count>0) || doc.Style.CropWidth<1 || doc.Style.CropHeight<1 || doc.Camera.Active || doc.Cuts.Count != 1 || doc.Style.Opening > 0 || doc.Overlays.Count != 0 ||
+            if (doc.Titles.Count>0 || doc.Style.Background=="flow" || doc.MultiSource || doc.Lanes.Any(l=>l.Video&&!l.Hidden) || (doc.ShowSubtitles && doc.Subtitles.Count>0) || doc.Style.CropWidth<1 || doc.Style.CropHeight<1 || doc.Camera.Active || doc.Cuts.Count != 1 || doc.Style.Opening > 0 || doc.Overlays.Count != 0 ||
                 doc.ScreenMotions.Count != 0 || doc.Zooms.Any(z=>!z.Automatic || doc.Style.AutoZoom) ||
                 (doc.IndependentCursor && doc.Pointer.Count != 0 && doc.Cursor.Asset != "hidden")) return false;
             var layout = SceneLayout.Make(doc, width, height, new Pose());

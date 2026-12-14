@@ -68,6 +68,26 @@ namespace DogSC.Replica {
             Assert(Pixel(video,.5).G>150&&Pixel(video,.5,110,40).G<30,"Camera filter and mask output");
         }
 
+        static void TestMotion(string root,string red){
+            string html;
+            using(var reader=new StreamReader(typeof(MotionTitle).Assembly.GetManifestResourceStream("DogSC.Example.dmhtml")))html=reader.ReadToEnd();
+            var titles=MotionTitle.Import(html,.1);
+            Assert(titles.Count==1&&titles[0].Text=="春日手记"&&titles[0].Background=="#18594F","HTML parameters");
+            bool rejected=false;
+            try{MotionTitle.Import("<html><script>throw 1</script><div>text</div></html>",0);}
+            catch(InvalidDataException){rejected=true;}
+            Assert(rejected,"Executable HTML accepted");
+            var doc=StudioMedia.Import(red);doc.Titles=titles;doc.Style.Frame="none";
+            doc.Style.Padding=doc.Style.Shadow=doc.Style.Radius=0;
+            var clone=EditDocument.Deserialize(doc.Serialize());clone.Validate();
+            var video=Export(clone,root,"titles.mp4");
+            Assert(Pixel(video,.05,41,144).R>180&&Pixel(video,.8,41,144).G>60&&Pixel(video,.8,41,144).R<75,"Animated title timing");
+            doc.Titles.Clear();doc.Style.Background="flow";doc.Style.ColorA="#0000FF";doc.Style.ColorB="#FFFFFF";
+            doc.Style.Padding=120;doc.Zooms.Add(new Zoom{Start=0,End=1,Scale=2,Push=true});
+            using(var m=new MotionEvaluator(doc))Assert(m.At(.2).Zoom<m.At(.8).Zoom,"Slow push");
+            var flow=Export(doc,root,"flow.mp4");
+            Assert(Math.Abs(Pixel(flow,.05,160,3).R-Pixel(flow,.9,160,3).R)>10,"Dynamic background");
+        }
         public static void Run(){
             var root=Path.Combine(Media.Root,"bin","timeline",Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);var log=Path.Combine(Media.Root,"bin","timeline-results.txt");
@@ -124,8 +144,8 @@ namespace DogSC.Replica {
                     string format=p.StandardOutput.ReadToEnd().Trim();p.WaitForExit();
                     Assert(format=="pcm_s16le,16000,1"&&Tone(speech,.7,880)>300,"Edited local recognition PCM");
                 }
-                TestStems(root,red);Beauty(root,red);
-                File.WriteAllText(log,"PASS: bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
+                TestStems(root,red);Beauty(root,red);TestMotion(root,red);
+                File.WriteAllText(log,"PASS: offline HTML motion, dynamic background, push, bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
             }catch(Exception ex){Environment.ExitCode=1;File.WriteAllText(log,"FAIL\n"+ex+"\nArtifacts: "+root);}
         }
     }

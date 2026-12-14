@@ -20,6 +20,7 @@ done
 exe="$result/bin/DogSC.Windows.exe"
 mono "$CSC_EXE" -langversion:5 -unsafe -optimize+ -platform:x64 -target:winexe \
     -main:DogSC.Replica.ReplicaProgram -nostdlib -noconfig -codepage:65001 "${refs[@]}" \
+    -resource:Windows/examples/title.dmhtml,DogSC.Example.dmhtml \
     -resource:Resources/Support/AppreciationCode.jpg,DogSC.AppreciationCode.jpg \
     "-out:$exe" Windows/*.cs
 for test in editor timeline parity export-correctness motion-stability effects-core export-performance; do

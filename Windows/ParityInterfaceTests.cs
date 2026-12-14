@@ -56,7 +56,7 @@ namespace DogSC.Replica {
             ReleaseMix();selectedLane=selectedCut=-1;
             Doc.Camera.Source=path;Doc.Subtitles=Subtitle.Parse("1\n00:00:00,100 --> 00:00:03,800\nDogSC · 字幕");
             selectedOverlay=selectedZoom=-1;
-            foreach(string name in new[]{"素材","声音","摄像头","字幕","画面"}){
+            foreach(string name in new[]{"素材","声音","摄像头","字幕","动效","画面"}){
                 tab=name;frameTab="布局";BuildRail();BuildInspector();DrawTimeline();
                 await SettleEffects();
                 if(inspector.Children.Count==0)throw new Exception("Empty inspector "+name);

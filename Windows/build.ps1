@@ -12,6 +12,7 @@ if (-not $speech) { throw 'Missing System.Speech.dll from .NET Framework 4.8.' }
 # The benchmark harness in tests/ is a separate program. Compile only this directory.
 $sources = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | Sort-Object Name | ForEach-Object { $_.FullName })
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ /unsafe+ /utf8output /codepage:65001 `
+    "/resource:$PSScriptRoot/examples/title.dmhtml,DogSC.Example.dmhtml" `
     "/resource:$PSScriptRoot/../Resources/Support/AppreciationCode.jpg,DogSC.AppreciationCode.jpg" `
     /main:DogSC.Replica.ReplicaProgram "/out:$out/DogSC.Windows.exe" `
     "/r:$speech" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Xaml.dll `

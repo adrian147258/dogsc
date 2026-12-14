@@ -15,7 +15,7 @@ using System.Web.Script.Serialization;
 using DogSC.Windows;
 
 namespace DogSC.Replica {
- public class Zoom { public SpatialFocus Focus;internal Zoom Copy(){var c=(Zoom)MemberwiseClone();if(Focus!=null)c.Focus=Focus.Copy();return c;} public double Start; public double End; public double Scale=1.6; public double X=.5; public double Y=.5; public bool Automatic; public double Transition=.7; public string Easing="spring"; }
+ public class Zoom { public bool Push;public SpatialFocus Focus;internal Zoom Copy(){var c=(Zoom)MemberwiseClone();if(Focus!=null)c.Focus=Focus.Copy();return c;} public double Start; public double End; public double Scale=1.6; public double X=.5; public double Y=.5; public bool Automatic; public double Transition=.7; public string Easing="spring"; }
  public class Appearance { internal Appearance Copy(){return (Appearance)MemberwiseClone();}
   public string Ratio="16:9"; public string Background="dots"; public string ImagePath="";
   public string ColorA="#F5F6F7"; public string ColorB="#F5F6F7";
@@ -44,6 +44,7 @@ namespace DogSC.Replica {
   // Copy editable state without JSON/base64 round-trips on the dispatcher.
   public EditDocument RenderSnapshot() {
    var result=(EditDocument)MemberwiseClone();
+   result.Titles=Titles.Select(t=>t.Copy()).ToList();
    result.Lanes=Lanes.Select(l=>l.Copy()).ToList();
    result.Subtitles=Subtitles.Select(c=>c.Copy()).ToList();
    result.Camera=Camera.Copy();result.Style=Style.Copy();result.Cursor=Cursor.Copy();
@@ -54,7 +55,7 @@ namespace DogSC.Replica {
    result.Overlays=Overlays.Select(o=>o.Copy()).ToList();
    return result;
   }
-  public string Serialize() { if(MixPreview)Version=3;return Serializer().Serialize(this); }
+  public string Serialize() { if(MixPreview||Titles.Count!=0||Style.Background=="flow"||Zooms.Any(z=>z.Push))Version=3;return Serializer().Serialize(this); }
   public static EditDocument Deserialize(string text) { return Serializer().Deserialize<EditDocument>(text); }
   public void Save(string path) {
    string pending=path+".tmp"; File.WriteAllText(pending,Serialize(),new UTF8Encoding(false));
@@ -64,6 +65,7 @@ namespace DogSC.Replica {
    if(Format!="dogsc-windows-editor"||(Version!=2&&Version!=3)||!File.Exists(Source)||Width<2||Height<2||!Finite(Duration)||Duration<=0||Style==null||Cuts==null||Cuts.Count==0||Pointer==null||Zooms==null) throw new Exception("项目不完整、版本不支持，或找不到视频素材。");
    if(!Finite(FrameRate)||FrameRate<=0||FrameRate>240)FrameRate=30;
    ValidateTimeline();
+   if(Titles==null)Titles=new List<MotionTitle>();foreach(var t in Titles)t.Validate();
    if(Pointer.Any(p=>!Finite(p.Time)||!Finite(p.X)||!Finite(p.Y)))throw new Exception("鼠标轨迹无效。");
    if(Zooms.Any(z=>!Finite(z.Start)||!Finite(z.End)||!Finite(z.Scale)||!Finite(z.X)||!Finite(z.Y)||!Finite(z.Transition)||z.End<=z.Start||z.Start<0||z.Scale<1||z.Scale>3||z.Transition<.05||z.Transition>5))throw new Exception("运镜参数无效。");
    foreach(var z in Zooms)if(z.Focus!=null)z.Focus.Validate();
@@ -123,6 +125,7 @@ namespace DogSC.Replica {
    foreach(var z in doc.Zooms){if(t<z.Start||t>z.End||(z.Automatic&&!doc.Style.AutoZoom))continue;
     double transition=Math.Min(z.Transition,(z.End-z.Start)/2);
     double v=t<z.Start+transition?Ease((t-z.Start)/transition,z.Easing):t>z.End-transition?1-Ease((t-z.End+transition)/transition,z.Easing):1;
+    if(z.Push&&!z.Automatic)v=Ease((t-z.Start)/(z.End-z.Start),"smooth");
     double scale=1+(z.Scale-1)*v;if(scale<pose.Zoom)continue;pose.Zoom=scale;sourceAnchor=z.Automatic;pose.X=z.X;pose.Y=z.Y;
     if(z.Automatic&&doc.Style.Follow&&pointers.Count>0){
      double x,y;if(follow!=null&&follow.At(t,out x,out y)){pose.X=x;pose.Y=y;}
@@ -193,7 +196,11 @@ namespace DogSC.Replica {
   }
   public static void Draw(Graphics g,Bitmap frame,EditDocument doc,MotionEvaluator motion,double time,int width,int height,Image wallpaper,Bitmap canvas=null){DrawCore(g,frame,doc,motion,time,width,height,wallpaper,canvas,null,null);}
   static void DrawCore(Graphics g,Bitmap frame,EditDocument doc,MotionEvaluator motion,double time,int width,int height,Image wallpaper,Bitmap canvas,Bitmap background,ShadowCache shadowCache) {
-   var a=doc.Style;if(background==null)DrawBackground(g,doc,width,height,wallpaper);else g.DrawImageUnscaled(background,0,0);
+   var a=doc.Style;
+   if(a.Background=="flow"){
+    float angle=(float)(45+90*Math.Sin(Math.PI*time/6));
+    using(var brush=new LinearGradientBrush(new Rectangle(0,0,width,height),ColorOf(a.ColorA),ColorOf(a.ColorB),angle))g.FillRectangle(brush,0,0,width,height);
+   }else if(background==null)DrawBackground(g,doc,width,height,wallpaper);else g.DrawImageUnscaled(background,0,0);
    var pose=motion.At(time);pose.Opacity*=1-EffectRenderer.Suppression(doc,time);var layout=SceneLayout.Make(doc,width,height,pose);float unit=Math.Min(width,height)/720f;
    var projection=new ScreenProjection(layout.Frame,ScreenMotionModels.At(doc,time),width,height);
    if(projection.Identity(layout.Frame)){DrawScreen(g,frame,doc,motion,time,width,height,pose,layout,shadowCache);EffectRenderer.Spotlights(g,doc,time,layout,pose,width,height);}
@@ -201,7 +208,7 @@ namespace DogSC.Replica {
     using(var cg=Graphics.FromImage(card)){cg.Clear(Color.Transparent);cg.TranslateTransform(-bounds.X,-bounds.Y);cg.InterpolationMode=g.InterpolationMode;cg.SmoothingMode=g.SmoothingMode;DrawScreen(cg,frame,doc,motion,time,width,height,pose,layout);using(var mask=Round(layout.Frame,layout.Radius)){cg.SetClip(mask);EffectRenderer.Spotlights(cg,doc,time,layout,pose,width,height);}}
     using(var projected=projection.Warp(card,bounds,width,height))g.DrawImageUnscaled(projected,0,0);
    }
-   }motion.DrawLayers(g,time,width,height);doc.Camera.Draw(g,motion,doc,time,width,height);EffectRenderer.Backdrop(g,canvas,doc,time,width,height);EffectRenderer.Stickers(g,doc,motion,time,width,height);Subtitle.Render(g,doc,time,width,height);
+   }motion.DrawLayers(g,time,width,height);doc.Camera.Draw(g,motion,doc,time,width,height);EffectRenderer.Backdrop(g,canvas,doc,time,width,height);EffectRenderer.Stickers(g,doc,motion,time,width,height);foreach(var title in doc.Titles)title.Draw(g,time,width,height);Subtitle.Render(g,doc,time,width,height);
   }
   static void DrawScreen(Graphics g,Bitmap frame,EditDocument doc,MotionEvaluator motion,double time,int width,int height,Pose pose,SceneLayout layout,ShadowCache shadowCache=null) {
    var a=doc.Style;float unit=Math.Min(width,height)/720f;
