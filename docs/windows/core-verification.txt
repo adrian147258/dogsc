@@ -1,0 +1,35 @@
+2026-12-14 UTC | Linux Debian 13 | Mono | AMD EPYC 9V74, quota 2 CPUs | FFmpeg 7.1.5
+bb29eb3 | Full executable, no WPF runtime or device capture
+Microsoft (R) Visual C# Compiler version 3.11.0-4.21403.6 (ae1fff34)
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+--editor-test PASS
+Import / source mapping / split equivalent mapping / speed / reorder / deterministic auto zoom / original spring endpoints / video+audio export / cancel cleanup / portrait 1080p geometry / 1080p60 silent export / image background / opening effect
+PASS: SRT join and rendering, crop projection, 3D focus, mixed tones, camera join/overlay/cuts, markers, non-destructive edits, detached effect copy, placement and snap, attributes, silent HEVC export.
+PASS: direct trimmed export preserves scene and matching audio; reordered/slow cuts preserve timing; M4A order/pitch, mute, missing track, existing file, cancellation cleanup.
+PASS: smooth sample transitions, 30/90 Hz consistency, jitter suppression, hidden cursor and segment boundaries, deterministic seeking, indexed click effects over 240000 samples; actual exported zoom follows pointer.
+PASS: legacy migration; cursor styles, clicks, idle hide, timing, cuts/reorder/speed; timed local blur/spotlight; transparent embedded stickers, layers, rotation, backdrop/suppression, animations; save/reopen after image removal; actual MP4 export.
+PASS: 3s 1280x720 @ 30 fps. Motion=False requestedHardware=False actual=-pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 18
+
+132919d | Additional export checks, before shortcut guide and support sheet
+CHECK --1080p --60fps
+PASS: 3s 1920x1080 @ 60 fps. Motion=False requestedHardware=False actual=-pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 18
+Preflight=0.012s total=5.930s throughput=30.35fps size=1952986 bytes
+CHECK --1080p --60fps --motion
+PASS: 3s 1920x1080 @ 60 fps. Motion=True requestedHardware=False actual=-pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 18
+Preflight=0.011s total=6.875s throughput=26.18fps size=3041516 bytes
+CHECK --4k
+PASS: 3s 3840x2160 @ 30 fps. Motion=False requestedHardware=False actual=-pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 18
+Preflight=0.011s total=11.580s throughput=7.77fps size=5555388 bytes
+CHECK --hardware
+PASS: 3s 1280x720 @ 30 fps. Motion=False requestedHardware=True actual=-pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 18
+Preflight=1.261s total=2.725s throughput=33.03fps size=796094 bytes
+
+bb29eb3 | Additional export checks
+CHECK --4k --60fps
+PASS: 3s 3840x2160 @ 60 fps. Motion=False requestedHardware=False actual=-pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 18
+Preflight=0.011s total=21.852s throughput=8.24fps size=7121991 bytes
+CHECK --1080p --60fps --long
+PASS: 30s 1920x1080 @ 60 fps. Motion=False requestedHardware=False actual=-pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 18
+Preflight=0.012s total=53.079s throughput=33.91fps size=20080127 bytes
+PASS static: 61 named elements, 57 C# lookups, 11 theme references
