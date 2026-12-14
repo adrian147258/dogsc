@@ -35,7 +35,7 @@ def compile_version(version):
             paths.append(ROOT / path)
     if version == 'after':
         paths.extend(ROOT / 'Windows' / (name + '.cs') for name in
-                     ['ExportPipeline', 'TimelineEdits', 'CameraTrack', 'SpatialFocus', 'Subtitles'])
+                     ['MediaTimeline', 'AudioTimeline', 'LayerRenderer', 'ExportPipeline', 'TimelineEdits', 'CameraTrack', 'SpatialFocus', 'Subtitles'])
     output = OUT / 'bin' / (version + '.exe')
     if os.name == 'nt':
         compiler = [str(Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'), '-codepage:65001']

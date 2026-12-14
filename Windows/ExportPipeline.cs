@@ -47,7 +47,7 @@ namespace DogSC.Replica {
         // pad before trimming so AAC priming/atempo cannot displace the next cut.
         static string MediaInput(EditDocument doc) {
             string seek = doc.Cuts.Count == 1 ? "-ss " + Media.N(doc.Cuts[0].Start) + " -t " + Media.N(doc.Cuts[0].End-doc.Cuts[0].Start) + " " : "";
-            return seek + "-i " + Media.Q(doc.Source);
+            return seek + "-i " + Media.Q(doc.Cuts.Count==1?doc.AssetOf(doc.Cuts[0]).Path:doc.Source);
         }
 
         static string AudioGraph(EditDocument doc, int input) {
@@ -69,15 +69,19 @@ namespace DogSC.Replica {
         static string OutputArgs(EditDocument doc, string work, int audioInput, string videoFilter,
                                  string encoder, string result) {
             string graph = videoFilter;
-            if (doc.Audio) graph += (graph.Length == 0 ? "" : ";\n") + AudioGraph(doc, audioInput);
             string args = "";
+            if(doc.HasAudio){
+                var mix=doc.MixPreview?new AudioTimeline(doc,audioInput,audioInput+1+(videoFilter.Contains("[1:v:0]")?1:0)):null;
+                graph+=(graph.Length==0?"":";\n")+(mix==null?AudioGraph(doc,audioInput):mix.Graph);
+                if(mix!=null)args=mix.Inputs;
+            }
             if (graph.Length != 0) {
                 string file = Path.Combine(work, "edit.txt");
                 File.WriteAllText(file, graph, new UTF8Encoding(false));
                 args += " -/filter_complex " + Media.Q(file);
             }
             args += encoder == null ? " -vn" : (videoFilter.Length == 0 ? " -map 0:v:0 " : " -map [picture] ") + encoder;
-            args += doc.Audio ? " -map [mix] -c:a aac" + (encoder == null ? " -b:a 192k" : "") : " -an";
+            args += doc.HasAudio ? " -map [mix] -c:a aac" + (encoder == null ? " -b:a 192k" : "") : " -an";
             return args + " -t " + Media.N(doc.Length) + " -movflags +faststart " + Media.Q(result);
         }
 
@@ -110,7 +114,7 @@ namespace DogSC.Replica {
         // rounded corners using a transparent hole in the same GDI+ scene as preview.
         static bool StaticScene(EditDocument doc, int width, int height, string work, out string extra, out string graph) {
             extra = graph = "";
-            if ((doc.ShowSubtitles && doc.Subtitles.Count>0) || doc.Style.CropWidth<1 || doc.Style.CropHeight<1 || doc.Camera.Active || doc.Cuts.Count != 1 || doc.Style.Opening > 0 || doc.Overlays.Count != 0 ||
+            if (doc.MultiSource || doc.Lanes.Any(l=>l.Video&&!l.Hidden) || (doc.ShowSubtitles && doc.Subtitles.Count>0) || doc.Style.CropWidth<1 || doc.Style.CropHeight<1 || doc.Camera.Active || doc.Cuts.Count != 1 || doc.Style.Opening > 0 || doc.Overlays.Count != 0 ||
                 doc.ScreenMotions.Count != 0 || doc.Zooms.Any(z=>!z.Automatic || doc.Style.AutoZoom) ||
                 (doc.IndependentCursor && doc.Pointer.Count != 0 && doc.Cursor.Asset != "hidden")) return false;
             var layout = SceneLayout.Make(doc, width, height, new Pose());
@@ -151,7 +155,7 @@ namespace DogSC.Replica {
             token.ThrowIfCancellationRequested();
             doc.Validate();
             settings = settings ?? new ExportSettings();
-            if (settings.AudioOnly && !doc.Audio) throw new InvalidOperationException("素材没有可导出的音轨。");
+            if (settings.AudioOnly && !doc.HasAudio) throw new InvalidOperationException("素材没有可导出的音轨。");
             if (File.Exists(output)) throw new IOException("请选择一个新的导出文件名。");
             var size = SceneLayout.OutputSize(doc, height - height%2);
             int width = size[0];
@@ -222,7 +226,7 @@ namespace DogSC.Replica {
         static void RenderTimeline(EditDocument doc,int width,int height,int fps,string work,string encoder,
                                    string result,string stage,Action<double,string> progress,CancellationToken token) {
             string args = "-v error -f rawvideo -pixel_format bgra -video_size " + width + "x" + height +
-                " -framerate " + fps + " -i pipe:0" + (doc.Audio ? " " + MediaInput(doc) : "") +
+                " -framerate " + fps + " -i pipe:0" + (doc.HasAudio ? " " + MediaInput(doc) : "") +
                 OutputArgs(doc,work,1,"",encoder,result);
             int dw = Math.Min(doc.Width, (int)Math.Ceiling(width/doc.Style.CropWidth*Math.Max(1,doc.Zooms.Select(z=>z.Scale).DefaultIfEmpty(1).Max())));
             dw -= dw%2;
@@ -248,10 +252,7 @@ namespace DogSC.Replica {
                         offset += cut.Length;
                         int stop = FrameCount(offset,fps);
                         if (stop <= frame) continue;
-                        string decode = "-v error -ss " + Media.N(cut.Start) + " -t " + Media.N(cut.End-cut.Start) +
-                            " -i " + Media.Q(doc.Source) + " -an -vf setpts=(PTS-STARTPTS)/" + Media.N(cut.Speed) +
-                            ",fps=" + fps + ",scale=" + dw + ":" + dh + ":flags=lanczos,tpad=stop_mode=clone:stop_duration=1" +
-                            " -frames:v " + (stop-frame) + " -pix_fmt bgra -f rawvideo pipe:1";
+                        string decode=MediaDecode.Pipe(doc,cut,cut.Start,fps,dw,dh,stop-frame);
                         using (var reader = Media.Start("ffmpeg",decode,true))
                         using (token.Register(()=>Kill(reader))) {
                             var decodeErrors = reader.StandardError.ReadToEndAsync();

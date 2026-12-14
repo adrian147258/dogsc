@@ -22,7 +22,7 @@ mono "$CSC_EXE" -langversion:5 -unsafe -optimize+ -platform:x64 -target:winexe \
     -main:DogSC.Replica.ReplicaProgram -nostdlib -noconfig -codepage:65001 "${refs[@]}" \
     -resource:Resources/Support/AppreciationCode.jpg,DogSC.AppreciationCode.jpg \
     "-out:$exe" Windows/*.cs
-for test in editor parity export-correctness motion-stability effects-core export-performance; do
+for test in editor timeline parity export-correctness motion-stability effects-core export-performance; do
     log="$result/bin/$test-results.txt"
     if [[ $test == editor ]]; then log="$result/bin/editor-test/results.txt"; fi
     if ! mono "$exe" "--$test-test"; then

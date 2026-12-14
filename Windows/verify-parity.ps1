@@ -17,7 +17,7 @@ Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumbe
 Get-CimInstance Win32_Processor | Select-Object Name,NumberOfLogicalProcessors | Out-File "$report/platform.txt" -Append
 Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,CurrentRefreshRate | Out-File "$report/platform.txt" -Append
 & (Join-Path $PSScriptRoot 'tools/ffmpeg.exe') -version | Out-File "$report/ffmpeg.txt"
-$tests = @('editor','parity','motion-stability','effects-core','export-correctness','export-performance')
+$tests = @('editor','timeline','parity','motion-stability','effects-core','export-correctness','export-performance')
 if (-not $CoreOnly) { $tests += @('parity-ui','playback-rate','dialog','visual') }
 if ($Capture) {
     # Only use on an isolated desktop, with notifications and private apps closed.

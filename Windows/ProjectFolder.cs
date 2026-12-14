@@ -2,6 +2,8 @@
 // Save a copy and never rewrite the open document or its source media.
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace DogSC.Replica {
@@ -17,9 +19,14 @@ namespace DogSC.Replica {
 
         static string Resolve(string folder,string name){
             if(string.IsNullOrEmpty(name)||Path.IsPathRooted(name))return name;
-            if(!Regex.IsMatch(name,@"^(screen|camera|wallpaper)\.[a-zA-Z0-9]{1,10}$"))
+            if(!Regex.IsMatch(name,@"^(screen|camera|wallpaper|asset[0-9]+)\.[a-zA-Z0-9]{1,10}$"))
                 throw new InvalidDataException("工程素材引用无效。");
             return Path.Combine(folder,name);
+        }
+
+        static IEnumerable<ClipAsset> Assets(EditDocument doc){
+            return doc.Cuts.Where(c=>c.Asset!=null).Select(c=>c.Asset)
+                .Concat(doc.Lanes.Select(l=>l.Asset)).Distinct();
         }
 
         public static EditDocument Read(string path,string json){
@@ -28,6 +35,7 @@ namespace DogSC.Replica {
             doc.Source=Resolve(folder,doc.Source);
             if(doc.Camera!=null)doc.Camera.Source=Resolve(folder,doc.Camera.Source);
             if(doc.Style!=null)doc.Style.ImagePath=Resolve(folder,doc.Style.ImagePath);
+            foreach(var asset in Assets(doc))asset.Path=Resolve(folder,asset.Path);
             doc.Validate();
             return doc;
         }
@@ -37,7 +45,18 @@ namespace DogSC.Replica {
             Directory.CreateDirectory(pending);
             try{
                 var copy=snapshot.RenderSnapshot();
-                copy.Source=CopyMedia(copy.Source,"screen",pending);
+                var original=copy.Source;
+                copy.Source=CopyMedia(original,"screen",pending);
+                var mapped=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                mapped[original]=copy.Source;
+                foreach(var asset in Assets(copy)){
+                    string relative;
+                    if(!mapped.TryGetValue(asset.Path,out relative)){
+                        relative=CopyMedia(asset.Path,"asset"+mapped.Count,pending);
+                        mapped[asset.Path]=relative;
+                    }
+                    asset.Path=relative;
+                }
                 copy.Camera.Source=CopyMedia(copy.Camera.Source,"camera",pending);
                 copy.Style.ImagePath=copy.Style.Background=="image"?CopyMedia(copy.Style.ImagePath,"wallpaper",pending):"";
                 string path=Path.Combine(pending,"project.dogscwin");
@@ -57,8 +76,9 @@ namespace DogSC.Replica {
                 if(string.IsNullOrEmpty(file)||!string.Equals(Path.GetDirectoryName(file),folder,StringComparison.OrdinalIgnoreCase))
                     return file;
                 string name=Path.GetFileName(file);
-                return Regex.IsMatch(name,@"^(screen|camera|wallpaper)\.[a-zA-Z0-9]{1,10}$")?name:file;
+                return Regex.IsMatch(name,@"^(screen|camera|wallpaper|asset[0-9]+)\.[a-zA-Z0-9]{1,10}$")?name:file;
             };
+            foreach(var asset in Assets(copy))asset.Path=relative(asset.Path);
             copy.Source=relative(copy.Source);
             copy.Camera.Source=relative(copy.Camera.Source);
             copy.Style.ImagePath=relative(copy.Style.ImagePath);

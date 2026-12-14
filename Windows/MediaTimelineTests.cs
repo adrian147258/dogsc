@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using DogSC.Windows;
+
+namespace DogSC.Replica {
+    static class MediaTimelineTests {
+        static void Assert(bool ok,string message){if(!ok)throw new Exception(message);}
+        static void RunMedia(string args){StudioMedia.Run("-v error -n "+args,CancellationToken.None);}
+        static string Fixture(string root,string color,int tone,string size){
+            var file=Path.Combine(root,color+" sample.mp4");
+            RunMedia("-f lavfi -i color="+color+":s="+size+":r=30:d=1 "+
+                (tone==0?"":"-f lavfi -i sine=frequency="+tone+":sample_rate=48000:duration=1 -c:a aac ")+
+                "-c:v libx264 -preset ultrafast "+Media.Q(file));return file;
+        }
+        static double Tone(string path,double at,double hz){
+            using(var p=Media.Start("ffmpeg","-v error -ss "+Media.N(at)+" -i "+Media.Q(path)+
+                " -vn -t 0.14 -ac 1 -ar 48000 -f s16le pipe:1",true))
+            using(var data=new MemoryStream()){
+                var errors=p.StandardError.ReadToEndAsync();p.StandardOutput.BaseStream.CopyTo(data);p.WaitForExit();
+                Assert(p.ExitCode==0&&data.Length>12000,"Audio missing "+errors.Result);
+                double real=0,imag=0;var bytes=data.ToArray();
+                for(int i=0;i<bytes.Length/2;i++){
+                    double angle=2*Math.PI*hz*i/48000;
+                    double sample=BitConverter.ToInt16(bytes,2*i);
+                    real+=sample*Math.Cos(angle);imag+=sample*Math.Sin(angle);
+                }
+                return 4*Math.Sqrt(real*real+imag*imag)/bytes.Length;
+            }
+        }
+        static Color Pixel(string file,double time,int x=160,int y=90){
+            using(var bytes=new MemoryStream(StudioMedia.Frame(file,time,320)))
+            using(var bmp=new Bitmap(bytes))return bmp.GetPixel(x,y);
+        }
+        static string Export(EditDocument doc,string root,string name){
+            string output=Path.Combine(root,name);
+            var settings=new ExportSettings{AudioOnly=name.EndsWith(".m4a")};
+            StudioRenderer.Export(doc,output,180,30,(x,s)=>{},CancellationToken.None,null,settings);
+            return output;
+        }
+        static void TestStems(string root,string red){
+            RunMedia("-f lavfi -i sine=frequency=880:sample_rate=48000:duration=1 -c:a aac "+Media.Q(red+".system.m4a"));
+            var part=RecordingMedia.Mix(red,true,0,1);
+            string source=Path.Combine(root,"stitched.mp4");
+            RecordingTake.Assemble(new[]{part,part},source,Path.Combine(root,"segments.ffconcat")).GetAwaiter().GetResult();
+            var d=StudioMedia.Import(source);d.SeparateInputs=true;d.SystemGain=0;d.MicrophoneGain=1;
+            var mic=Export(d,root,"mic.m4a");
+            Assert(Tone(mic,1.2,440)>900&&Tone(mic,1.2,880)<80,"Microphone isolation after pause");
+            d.SystemGain=1;d.MicrophoneGain=0;
+            var sys=Export(d,root,"system.m4a");
+            Assert(Tone(sys,.3,880)>900&&Tone(sys,.3,440)<80,"System isolation");
+        }
+        public static void Run(){
+            var root=Path.Combine(Media.Root,"bin","timeline",Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);var log=Path.Combine(Media.Root,"bin","timeline-results.txt");
+            var watch=Stopwatch.StartNew();
+            try{
+                string red=Fixture(root,"red",440,"320x180"),blue=Fixture(root,"blue",880,"180x180"),
+                    green=Fixture(root,"lime",0,"320x180");
+                var d=StudioMedia.Import(red);
+                d.Style.Frame="none";d.Style.Padding=d.Style.Shadow=d.Style.Radius=0;
+                var old=d.Serialize();
+                Assert(EditDocument.Deserialize(old).Version==2,"Legacy version");
+                var b=ClipAsset.From(StudioMedia.Import(blue));
+                var g=ClipAsset.From(StudioMedia.Import(green));
+                d.Markers.Add(new RecordingMarker{Number=1,SourceTime=.5});
+                d.InsertAt(d.Length,new[]{new Cut{Asset=b,End=1,Speed=2},new Cut{Asset=g,End=1}});
+                int hold=d.FreezeAt(.5,.5);
+                Assert(d.Cuts[hold].Hold==.5&&Math.Abs(d.Length-3)<.0001,"Hold length");
+                int index;Assert(d.SourceTime(.8,out index)==.5&&index==hold,"Hold mapping");
+                Assert(RecordingMarker.OnTimeline(d).Single().Key==1,"Foreign footage duplicated marker");
+                var split=d.RenderSnapshot();
+                Assert(split.SplitAt(.75)==1&&split.Cuts[2].Hold==.25&&d.Cuts[1].Hold==.5,"Detached hold split");
+                var layer=new MediaLane{Video=true,Start=2.1,In=0,End=.8,Asset=b,Mask="圆形",Size=.55,
+                    Muted=true,X=.5,Y=.5,Zoom=1.5};
+                d.Lanes.Add(layer);
+                split=d.RenderSnapshot();split.FreezeLane(split.Lanes[0],2.3,.2);
+                Assert(split.Lanes.Count==3&&split.Lanes[1].Hold==.2&&split.Lanes[2].Start==2.5,"Layer hold");
+                var copy=Path.Combine(root,"collected");var moved=Path.Combine(root,"moved");
+                ProjectFolder.Create(d,copy);Directory.Move(copy,moved);
+                var project=Path.Combine(moved,"project.dogscwin");
+                var restored=ProjectFolder.Read(project,File.ReadAllText(project));
+                ProjectFolder.Save(restored,project);
+                Assert(restored.Version==3&&!File.ReadAllText(project).Contains(root)&&
+                    Directory.GetFiles(moved,"*.mp4").Length==3&&restored.Cuts[3].Asset.Path==restored.Lanes[0].Asset.Path,"Portable asset deduplication");
+                string video=Export(restored,root,"multi.mp4");var result=StudioMedia.Import(video);
+                Assert(result.Audio&&Math.Abs(result.Duration-3)<.06,"Composition duration");
+                Assert(Pixel(video,.65).R>200&&Pixel(video,1.7).B>200&&Pixel(video,1.7,25).B<30,"Cut order / portrait padding");
+                Assert(Pixel(video,2.4).B>200&&Pixel(video,2.4,116,46).G>100,"PIP mask and stack");
+                Assert(Tone(video,.2,440)>900&&Tone(video,.65,440)<30&&Tone(video,1.15,440)>900&&
+                    Tone(video,1.63,880)>900&&Tone(video,2.5,880)<30,"Audio cut, hold, speed and silent input");
+                var detached=d.Detach(3);detached.Start=.55;detached.Gain=.6;detached.Voice=true;
+                var music=new MediaLane{Asset=ClipAsset.AudioFile(red),Start=0,End=1,Fade=.05};
+                d.Lanes.Add(music);d.Duck=true;d.Level=true;
+                string mix=Export(d,root,"layered.m4a");
+                Assert(Tone(mix,.7,880)>300&&Tone(mix,1.7,880)<40,"Detached audio timing");
+                d.Level=false;d.Duck=false;string uncompressed=Export(d,root,"no-duck.m4a");
+                d.Duck=true;string duck=Export(d,root,"duck.m4a");
+                Assert(Tone(duck,.77,440)<Tone(uncompressed,.77,440)*.85,"Speech ducking");
+                TestStems(root,red);
+                File.WriteAllText(log,"PASS: multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
+            }catch(Exception ex){Environment.ExitCode=1;File.WriteAllText(log,"FAIL\n"+ex+"\nArtifacts: "+root);}
+        }
+    }
+}

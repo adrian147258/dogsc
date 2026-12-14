@@ -34,7 +34,7 @@ namespace DogSC.Replica {
             if (!Active) return;
             int index;
             double source=doc.SourceTime(time,out index)-Delay;
-            if (source<0) return;
+            if (source<0||doc.Cuts[index].Asset!=null) return;
             double x=X,y=Y,size=Size,round=Roundness,alpha=Opacity;
             var clip=doc.Overlays.LastOrDefault(o=>o.Kind=="camera"&&o.Contains(time));
             if (clip!=null) {
@@ -77,7 +77,7 @@ namespace DogSC.Replica {
     sealed class CameraReader:IDisposable {
         readonly string file;
         readonly int width,height;
-        readonly double duration;
+        readonly double duration,rate;
         readonly Bitmap frame;
         readonly byte[] pixels;
         readonly CancellationToken token;
@@ -85,7 +85,8 @@ namespace DogSC.Replica {
         Process process;
         Task<string> errors;
         int current=-1;
-        public CameraReader(string path,CancellationToken cancellation) {
+        public CameraReader(string path,CancellationToken cancellation,double fps=30) {
+            rate=Math.Min(90,Math.Max(1,fps));
             file=path;token=cancellation;
             var media=StudioMedia.Import(file);
             duration=media.Duration;
@@ -96,11 +97,11 @@ namespace DogSC.Replica {
         public Bitmap Read(double seconds) {
             token.ThrowIfCancellationRequested();
             if(seconds>=duration)return null;
-            int target=(int)Math.Floor(seconds*30+1e-5);
+            int target=(int)Math.Floor(seconds*rate+1e-5);
             if(process==null||target<current||target-current>30){
                 CloseReader();
-                process=Media.Start("ffmpeg","-v error -threads 2 -ss "+Media.N(target/30.0)+" -i "+Media.Q(file)+
-                    " -an -vf fps=30,scale="+width+":"+height+" -pix_fmt bgra -f rawvideo pipe:1",true);
+                process=Media.Start("ffmpeg","-v error -threads 2 -ss "+Media.N(target/rate)+" -i "+Media.Q(file)+
+                    " -an -vf tpad=stop_mode=clone:stop_duration=1,fps="+Media.N(rate)+",scale="+width+":"+height+" -pix_fmt bgra -f rawvideo pipe:1",true);
                 errors=process.StandardError.ReadToEndAsync();
                 var reader=process;
                 registration=token.Register(()=>{try{if(!reader.HasExited)reader.Kill();}catch{}});

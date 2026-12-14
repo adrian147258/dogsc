@@ -15,7 +15,6 @@ using System.Web.Script.Serialization;
 using DogSC.Windows;
 
 namespace DogSC.Replica {
- public class Cut { internal Cut Copy(){return (Cut)MemberwiseClone();} public double Start; public double End; public double Speed=1; public double Length { get { return (End-Start)/Speed; } } }
  public class Zoom { public SpatialFocus Focus;internal Zoom Copy(){var c=(Zoom)MemberwiseClone();if(Focus!=null)c.Focus=Focus.Copy();return c;} public double Start; public double End; public double Scale=1.6; public double X=.5; public double Y=.5; public bool Automatic; public double Transition=.7; public string Easing="spring"; }
  public class Appearance { internal Appearance Copy(){return (Appearance)MemberwiseClone();}
   public string Ratio="16:9"; public string Background="dots"; public string ImagePath="";
@@ -28,7 +27,7 @@ namespace DogSC.Replica {
   public bool AutoZoom=true; public bool Follow=true; public double ZoomScale=1.6;
   public double Volume=1; public double Opening=0;
  }
- public class EditDocument {
+ public partial class EditDocument {
   public string Format="dogsc-windows-editor"; public int Version=2; public string Name="未命名项目";
   public string Source; public int Width; public int Height; public double Duration; public bool Audio;public double FrameRate=30;
   public List<Subtitle> Subtitles=new List<Subtitle>();
@@ -45,6 +44,7 @@ namespace DogSC.Replica {
   // Copy editable state without JSON/base64 round-trips on the dispatcher.
   public EditDocument RenderSnapshot() {
    var result=(EditDocument)MemberwiseClone();
+   result.Lanes=Lanes.Select(l=>l.Copy()).ToList();
    result.Subtitles=Subtitles.Select(c=>c.Copy()).ToList();
    result.Camera=Camera.Copy();result.Style=Style.Copy();result.Cursor=Cursor.Copy();
    result.Cuts=Cuts.Select(c=>c.Copy()).ToList();
@@ -54,16 +54,16 @@ namespace DogSC.Replica {
    result.Overlays=Overlays.Select(o=>o.Copy()).ToList();
    return result;
   }
-  public string Serialize() { return Serializer().Serialize(this); }
+  public string Serialize() { if(MixPreview)Version=3;return Serializer().Serialize(this); }
   public static EditDocument Deserialize(string text) { return Serializer().Deserialize<EditDocument>(text); }
   public void Save(string path) {
    string pending=path+".tmp"; File.WriteAllText(pending,Serialize(),new UTF8Encoding(false));
    if(File.Exists(path)) File.Replace(pending,path,null); else File.Move(pending,path);
   }
   public void Validate() {
-   if(Format!="dogsc-windows-editor"||Version!=2||!File.Exists(Source)||Width<2||Height<2||!Finite(Duration)||Duration<=0||Style==null||Cuts==null||Cuts.Count==0||Pointer==null||Zooms==null) throw new Exception("项目不完整、版本不支持，或找不到视频素材。");
+   if(Format!="dogsc-windows-editor"||(Version!=2&&Version!=3)||!File.Exists(Source)||Width<2||Height<2||!Finite(Duration)||Duration<=0||Style==null||Cuts==null||Cuts.Count==0||Pointer==null||Zooms==null) throw new Exception("项目不完整、版本不支持，或找不到视频素材。");
    if(!Finite(FrameRate)||FrameRate<=0||FrameRate>240)FrameRate=30;
-   if(Cuts.Any(c=>!Finite(c.Start)||!Finite(c.End)||!Finite(c.Speed)||c.Start<0||c.End>Duration+.1||c.End<=c.Start||c.Speed<.5||c.Speed>2)) throw new Exception("项目的剪辑范围无效。");
+   ValidateTimeline();
    if(Pointer.Any(p=>!Finite(p.Time)||!Finite(p.X)||!Finite(p.Y)))throw new Exception("鼠标轨迹无效。");
    if(Zooms.Any(z=>!Finite(z.Start)||!Finite(z.End)||!Finite(z.Scale)||!Finite(z.X)||!Finite(z.Y)||!Finite(z.Transition)||z.End<=z.Start||z.Start<0||z.Scale<1||z.Scale>3||z.Transition<.05||z.Transition>5))throw new Exception("运镜参数无效。");
    foreach(var z in Zooms)if(z.Focus!=null)z.Focus.Validate();
@@ -78,10 +78,15 @@ namespace DogSC.Replica {
   }
   public static bool Finite(double n) {return !double.IsNaN(n)&&!double.IsInfinity(n);}
   public static double Clamp(double n,double lo,double hi) {return Math.Max(lo,Math.Min(hi,n));}
-  public double SourceTime(double time,out int index) { double offset=0;index=0;foreach(var c in Cuts){if(time<offset+c.Length||index==Cuts.Count-1)return c.Start+Clamp(time-offset,0,c.Length)*c.Speed;offset+=c.Length;index++;}return 0; }
+  public double SourceTime(double time,out int index) { double offset=0;index=0;foreach(var c in Cuts){if(time<offset+c.Length||index==Cuts.Count-1)return c.At(time-offset);offset+=c.Length;index++;}return 0; }
   public List<PointerSample> TimelinePointer() {
    var result=new List<PointerSample>(); double offset=0;
-   int segment=0;foreach(var cut in Cuts){var prior=Pointer.LastOrDefault(p=>p.Time<=cut.Start);if(prior!=null)result.Add(new PointerSample {Time=offset,X=prior.X,Y=prior.Y,Visible=prior.Visible,CursorKind=prior.CursorKind,Segment=segment*100000+prior.Segment});foreach(var p in Pointer.Where(p=>p.Time>=cut.Start&&p.Time<cut.End)) result.Add(new PointerSample {Time=offset+(p.Time-cut.Start)/cut.Speed,X=p.X,Y=p.Y,Click=p.Click,Visible=p.Visible,CursorKind=p.CursorKind,Segment=segment*100000+p.Segment});offset+=cut.Length;segment++;}
+   int segment=0;foreach(var cut in Cuts){
+    if(cut.Asset!=null){
+     result.Add(new PointerSample{Time=offset,Visible=false,Segment=segment*100000});
+     offset+=cut.Length;segment++;continue;
+    }
+    var prior=Pointer.LastOrDefault(p=>p.Time<=cut.Start);if(prior!=null)result.Add(new PointerSample {Time=offset,X=prior.X,Y=prior.Y,Visible=prior.Visible,CursorKind=prior.CursorKind,Segment=segment*100000+prior.Segment});if(cut.Hold<=0)foreach(var p in Pointer.Where(p=>p.Time>=cut.Start&&p.Time<cut.End)) result.Add(new PointerSample {Time=offset+(p.Time-cut.Start)/cut.Speed,X=p.X,Y=p.Y,Click=p.Click,Visible=p.Visible,CursorKind=p.CursorKind,Segment=segment*100000+p.Segment});offset+=cut.Length;segment++;}
    return result.OrderBy(p=>p.Time).ToList();
   }
   public void GenerateZooms() {
@@ -159,8 +164,8 @@ namespace DogSC.Replica {
   public static void Run(string args,CancellationToken token) {
    using(var p=Media.Start("ffmpeg",args,false))using(token.Register(()=>{try{p.Kill();}catch{}})) {var errors=p.StandardError.ReadToEndAsync();p.StandardInput.Close();p.WaitForExit();token.ThrowIfCancellationRequested();if(p.ExitCode!=0)throw new Exception(errors.Result);}
   }
-  public static byte[] Frame(string path,double time,int width,CancellationToken token=default(CancellationToken)) {
-   token.ThrowIfCancellationRequested();using(var p=Media.Start("ffmpeg","-v error -threads 2 -filter_threads 1 -ss "+Media.N(Math.Max(0,time))+" -i "+Media.Q(path)+" -frames:v 1 -vf scale="+width+":-2 -threads 1 -f image2pipe -vcodec png pipe:1",true))using(token.Register(()=>{try{if(!p.HasExited)p.Kill();}catch{}})) {
+  public static byte[] Frame(string path,double time,int width,CancellationToken token=default(CancellationToken),int height=0) {
+   token.ThrowIfCancellationRequested();using(var p=Media.Start("ffmpeg","-v error -threads 2 -filter_threads 1 -ss "+Media.N(Math.Max(0,time))+" -i "+Media.Q(path)+" -frames:v 1 -vf "+(height>0?MediaDecode.Fit(width,height):"scale="+width+":-2")+" -threads 1 -f image2pipe -vcodec png pipe:1",true))using(token.Register(()=>{try{if(!p.HasExited)p.Kill();}catch{}})) {
     var errors=p.StandardError.ReadToEndAsync();using(var ms=new MemoryStream()){p.StandardOutput.BaseStream.CopyTo(ms);p.WaitForExit();token.ThrowIfCancellationRequested();if(p.ExitCode!=0)throw new Exception(errors.Result);return ms.ToArray();}
    }
   }
@@ -196,7 +201,7 @@ namespace DogSC.Replica {
     using(var cg=Graphics.FromImage(card)){cg.Clear(Color.Transparent);cg.TranslateTransform(-bounds.X,-bounds.Y);cg.InterpolationMode=g.InterpolationMode;cg.SmoothingMode=g.SmoothingMode;DrawScreen(cg,frame,doc,motion,time,width,height,pose,layout);using(var mask=Round(layout.Frame,layout.Radius)){cg.SetClip(mask);EffectRenderer.Spotlights(cg,doc,time,layout,pose,width,height);}}
     using(var projected=projection.Warp(card,bounds,width,height))g.DrawImageUnscaled(projected,0,0);
    }
-   }doc.Camera.Draw(g,motion,doc,time,width,height);EffectRenderer.Backdrop(g,canvas,doc,time,width,height);EffectRenderer.Stickers(g,doc,motion,time,width,height);Subtitle.Render(g,doc,time,width,height);
+   }motion.DrawLayers(g,time,width,height);doc.Camera.Draw(g,motion,doc,time,width,height);EffectRenderer.Backdrop(g,canvas,doc,time,width,height);EffectRenderer.Stickers(g,doc,motion,time,width,height);Subtitle.Render(g,doc,time,width,height);
   }
   static void DrawScreen(Graphics g,Bitmap frame,EditDocument doc,MotionEvaluator motion,double time,int width,int height,Pose pose,SceneLayout layout,ShadowCache shadowCache=null) {
    var a=doc.Style;float unit=Math.Min(width,height)/720f;

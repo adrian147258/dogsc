@@ -104,7 +104,7 @@ namespace DogSC.Replica {
   }
   Task Stop(){if(stopTask!=null)return stopTask;if(take==null||busy)return Task.FromResult(false);stopTask=StopCore();return stopTask;}
   async Task StopCore(){var stoppedTake=take;busy=true;timer.Stop();StopPointerSampling();start.IsEnabled=false;UpdatePauseButton();state.Text="正在保存素材…";
-   try{bool active=!take.IsPaused;await take.Finish();if(active)CommitPointerSegment();capture=null;captureSession=null;take=null;studio.ResumeAfterRecording(false);studio.Memo.EndCapture(this);Hide();studio.Window.Show();studio.Window.Activate();await studio.Recorded(sourcePath,points,markers,stoppedTake.CameraFile,mode!="设备");
+   try{bool active=!take.IsPaused;await take.Finish();if(active)CommitPointerSegment();capture=null;captureSession=null;take=null;studio.ResumeAfterRecording(false);studio.Memo.EndCapture(this);Hide();studio.Window.Show();studio.Window.Activate();await studio.Recorded(sourcePath,points,markers,stoppedTake.CameraFile,mode!="设备",stoppedTake.SeparateInputs);
     if(stoppedTake.Warning!=null&&!testingCapture)AppDialogs.Notice(studio.Window,"画面已保存",stoppedTake.Warning);
     busy=false;Close();}
    catch(Exception ex){recordingFailure=ex;capture=null;captureSession=null;take=null;studio.Memo.EndCapture(this);state.Text="保存失败 · 素材和诊断已保留";state.ToolTip=Path.GetDirectoryName(sourcePath);File.WriteAllText(Path.Combine(Path.GetDirectoryName(sourcePath),"capture-save-error.txt"),ex.ToString());if(!testingCapture)AppDialogs.Notice(this,"保存录制失败",ex.Message+"\n素材目录："+Path.GetDirectoryName(sourcePath));options.IsEnabled=true;sources.IsEnabled=true;frameRates.IsEnabled=true;start.Content=UI.IconLabel("record","开始录制",12);start.Background=UI.Brush("#343638");}
@@ -115,6 +115,7 @@ namespace DogSC.Replica {
   [STAThread] public static void Main(string[] args){
    // Keep command-line media checks independent of WPF initialization.
    if(args.Contains("--editor-test")){EditorTests.Run();return;}
+   if(args.Contains("--timeline-test")){MediaTimelineTests.Run();return;}
    if(args.Contains("--parity-test")){ParityTests.Run();return;}
    if(args.Contains("--motion-stability-test")){MotionStabilityTests.Run();return;}
    if(args.Contains("--export-correctness-test")){ExportCorrectnessTests.Run();return;}

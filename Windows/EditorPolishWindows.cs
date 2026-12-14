@@ -34,8 +34,8 @@ namespace DogSC.Replica {
    video.Margin=new Thickness(0,0,5,0);
    var audioOnly=ExportChoice("仅音频",()=>SelectOutput(true));
    audioOnly.Margin=new Thickness(5,0,0,0);
-   audioOnly.IsEnabled=doc.Audio;
-   if(!doc.Audio){audioOnly.ToolTip="素材没有可导出的音轨";ToolTipService.SetShowOnDisabled(audioOnly,true);}
+   audioOnly.IsEnabled=doc.HasAudio;
+   if(!doc.HasAudio){audioOnly.ToolTip="素材没有可导出的音轨";ToolTipService.SetShowOnDisabled(audioOnly,true);}
    kindChoices.Children.Add(video);kindChoices.Children.Add(audioOnly);
    panel.Children.Add(kindChoices);bump(kindChoices,"视频成片");
    int firstVideoSetting=panel.Children.Count;
@@ -69,7 +69,7 @@ namespace DogSC.Replica {
   Button ExportChoice(string text,Action action){var b=UI.Button(text,action);b.Tag=text;b.Height=38;b.FontSize=12;b.Padding=new Thickness(3,6,3,6);return b;}
   void SelectExportChoice(Panel choices,string selected){foreach(Button b in choices.Children){bool active=(string)b.Tag==selected;b.Content=(string)b.Tag+(active?" ✓":"");UI.Role(b,Control.BackgroundProperty,active?"SelectedControl":"Well");UI.Role(b,Control.ForegroundProperty,active?"Ink":"Secondary");b.Effect=active?new DropShadowEffect {BlurRadius=5,ShadowDepth=1,Opacity=.04}:null;}}
   void SelectOutput(bool audioOnly){
-   if(done||cancellation!=null||audioOnly&&!doc.Audio)return;
+   if(done||cancellation!=null||audioOnly&&!doc.HasAudio)return;
    settings.AudioOnly=audioOnly;
    bump(kindChoices,audioOnly?"仅音频":"视频成片");
    foreach(var element in videoSettings)element.Visibility=audioOnly?Visibility.Collapsed:Visibility.Visible;
@@ -92,7 +92,7 @@ namespace DogSC.Replica {
    exportValues[1].Text=audioOnly?"AAC":size[0]+" × "+size[1];
    exportValues[2].Text=audioOnly?doc.Style.Volume.ToString("P0"):outputFps+" fps";
    exportValues[3].Text=UI.Time(doc.Length);
-   double bits=(doc.Audio?192000:0)+(audioOnly?0:size[0]*(double)size[1]*outputFps*new[]{.10,.16,.24}[settings.Quality]);
+   double bits=(doc.HasAudio?192000:0)+(audioOnly?0:size[0]*(double)size[1]*outputFps*new[]{.10,.16,.24}[settings.Quality]);
    if(cancellation==null&&!done)status.Text="预计大小 · 约 "+Math.Max(.1,bits*doc.Length/8000000).ToString("0.0",CultureInfo.InvariantCulture)+" MB";
   }
  }

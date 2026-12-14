@@ -23,8 +23,13 @@ namespace DogSC.Replica {
                 filter+="[0:a:0]aresample=48000,asetpts=PTS-STARTPTS,apad[mic];[system][mic]amix=inputs=2:normalize=1";
             else filter+="[system]anull";
             filter+=",atrim=duration="+Media.N(duration)+"[mix]";
+            // Stream zero remains playable in ordinary media players. Streams
+            // one and two preserve independent input gains across pause/resume.
+            if(microphone)
+                filter+=";[0:a:0]aresample=48000,asetpts=PTS-STARTPTS,apad,atrim=duration="+Media.N(duration)+"[isolatedMic];"+
+                    "[1:a:0]aresample=48000,asetpts=PTS-STARTPTS,apad,atrim=duration="+Media.N(duration)+"[isolatedSystem]";
             StudioMedia.Run("-v error -n -i "+Media.Q(part)+" -ss "+Media.N(offset)+" -i "+Media.Q(part+".system.m4a")+
-                " -filter_complex "+Media.Q(filter)+" -map 0:v:0 -map [mix] -c:v copy -c:a aac -b:a 192k"+
+                " -filter_complex "+Media.Q(filter)+" -map 0:v:0 -map [mix] "+(microphone?"-map [isolatedMic] -map [isolatedSystem] ":"")+"-c:v copy -c:a aac -b:a 192k"+
                 " -t "+Media.N(duration)+" "+Media.Q(result),CancellationToken.None);
             return result;
         }

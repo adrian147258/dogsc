@@ -24,7 +24,7 @@ namespace DogSC.Replica {
             // duplicating a marker exactly on a split. Reused ranges may repeat it.
             double offset = 0;
             foreach (var cut in doc.Cuts) {
-                foreach (var m in doc.Markers.Where(m=>m.SourceTime>=cut.Start && m.SourceTime<cut.End).OrderBy(m=>m.SourceTime))
+                if(cut.Asset==null&&cut.Hold==0)foreach (var m in doc.Markers.Where(m=>m.SourceTime>=cut.Start && m.SourceTime<cut.End).OrderBy(m=>m.SourceTime))
                     yield return new KeyValuePair<double,RecordingMarker>(offset+(m.SourceTime-cut.Start)/cut.Speed,m);
                 offset += cut.Length;
             }

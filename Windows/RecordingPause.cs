@@ -24,6 +24,7 @@ namespace DogSC.Replica {
   SystemLoopback loopback;
   double audioOffset;
   public string CameraFile {get;private set;}
+  public bool SeparateInputs {get{return system&&microphone!=null&&originals.Count>0&&segments[0]!=originals[0];}}
   public string Warning {get;private set;}
   public bool AudioFailed {get{return loopback!=null&&loopback.Failed;}}
   readonly List<string> segments=new List<string>();readonly StringBuilder diagnostics=new StringBuilder();
