@@ -92,7 +92,7 @@ namespace DogSC.Replica {
                 if(c==null)throw new InvalidDataException("片段为空。");
                 if(c.Asset!=null)c.Asset.Validate(true);
                 if(new[]{c.Start,c.End,c.Speed,c.Hold,c.Gain}.Any(n=>!Finite(n))||
-                   c.Start<0||c.End>AssetOf(c).Duration+.001||c.End<=c.Start||
+                   c.Start<0||c.End>AssetOf(c).Duration+(Version==2?.1:.001)||c.End<=c.Start||
                    c.Speed<.5||c.Speed>2||c.Gain<0||c.Gain>2||c.Hold<0||c.Hold>3600)
                     throw new InvalidDataException("片段时间、速度或音量无效。");
             }

@@ -42,9 +42,21 @@ namespace DogSC.Replica {
             ((MenuItem)quality.ContextMenu.Items[2]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             quality.ContextMenu.IsOpen=false;
             if(previewQuality!=.5)throw new Exception("Playback quality menu failed");
+            var originalLength=Doc.Length;
+            await ImportClips(new[]{path},"append");
+            if(Doc.Cuts.Count!=2||Math.Abs(Doc.Length-originalLength*2)>.01)throw new Exception("Append footage");
+            Seek(.8);InsertHold();
+            if(Doc.Cuts[selectedCut].Hold!=2)throw new Exception("Hold insertion");
+            History(false);
+            if(Doc.Cuts.Count!=2)throw new Exception("Hold undo");
+            Seek(.2);await ImportClips(new[]{path},"layer");await ImportClips(new[]{path},"audio");
+            if(Doc.Lanes.Count!=2||!Doc.Lanes[0].Video||Doc.Lanes[1].Video)throw new Exception("Add media lanes");
+            await PrepareSound(Doc.RenderSnapshot(),CancellationToken.None);
+            if(!File.Exists(mixPath))throw new Exception("Playback mix");
+            ReleaseMix();selectedLane=selectedCut=-1;
             Doc.Camera.Source=path;Doc.Subtitles=Subtitle.Parse("1\n00:00:00,100 --> 00:00:03,800\nDogSC · 字幕");
             selectedOverlay=selectedZoom=-1;
-            foreach(string name in new[]{"摄像头","字幕","画面"}){
+            foreach(string name in new[]{"素材","声音","摄像头","字幕","画面"}){
                 tab=name;frameTab="布局";BuildRail();BuildInspector();DrawTimeline();
                 await SettleEffects();
                 if(inspector.Children.Count==0)throw new Exception("Empty inspector "+name);
@@ -58,7 +70,7 @@ namespace DogSC.Replica {
             try{await dialog.VerifyAudioPanel(folder);}finally{dialog.Close();}
             dirty=false;
             File.WriteAllText(Path.Combine(Media.Root,"bin","parity-ui-results.txt"),
-                "PASS: marker jump/delete/undo, clip attribute paste and undo, playback quality, camera/caption/crop panels, device controls, M4A export.\nArtifacts: "+folder);
+                "PASS: marker jump/delete/undo, clip attribute paste and undo, playback quality, camera/caption/crop panels, device controls, append/split hold/undo, lanes, preview mix, M4A export.\nArtifacts: "+folder);
         }
     }
 
