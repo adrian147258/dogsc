@@ -58,7 +58,7 @@ namespace DogSC.Replica {
                 sources.Items.Clear();
                 foreach(var name in devices)sources.Items.Add(name);
                 if(devices.Length>0)sources.SelectedIndex=0;
-                state.Text=devices.Length==0?"未找到 DirectShow 视频设备":"直接录制视频设备，可使用备忘录提词";
+                state.Text=devices.Length==0?"未找到 DirectShow 视频设备":"单录摄像头 · 备忘录的阅读模式可滚动提词";
             }catch(Exception ex){state.Text=ex.Message;}
         }
 

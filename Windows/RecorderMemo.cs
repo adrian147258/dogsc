@@ -20,6 +20,7 @@ using Path=System.IO.Path;
 namespace DogSC.Replica {
  public class MemoDraft {
   public int Version=1;public string Text="";public double FontSize=22,Opacity=.92;
+  public bool Mirror;public double PromptRate=25;
   public double Left=double.NaN,Top=double.NaN,Width=390,Height=420;
  }
  public sealed class MemoStore {
@@ -28,6 +29,7 @@ namespace DogSC.Replica {
   public MemoStore(string file){FilePath=file;Draft=new MemoDraft();pending.Interval=TimeSpan.FromMilliseconds(300);pending.Tick+=(s,e)=>Flush();
    try{if(File.Exists(file)){var loaded=new JavaScriptSerializer().Deserialize<MemoDraft>(File.ReadAllText(file,Encoding.UTF8));if(loaded==null||loaded.Version!=1)throw new Exception("不支持的备忘录版本");Draft=loaded;}}
    catch{Error="文稿读取失败，原文件保留";}
+   Draft.PromptRate=Safe(Draft.PromptRate,25,8,80);
    Draft.Text=Draft.Text??"";Draft.FontSize=Safe(Draft.FontSize,22,16,40);Draft.Opacity=Safe(Draft.Opacity,.92,.55,1);Draft.Width=Safe(Draft.Width,390,300,760);Draft.Height=Safe(Draft.Height,420,280,1000);
   }
   static double Safe(double value,double fallback,double min,double max){return EditDocument.Finite(value)?EditDocument.Clamp(value,min,max):fallback;}
@@ -69,12 +71,51 @@ namespace DogSC.Replica {
   readonly MemoController controller;readonly Border paper;readonly TextBlock placeholder,fontValue,opacityValue,saveState,privacy;
   readonly Button edit,read,smaller,larger;public readonly TextBox Editor;public readonly Slider BackgroundSlider;
   bool disposing,placing,ready;public bool Editing {get;private set;}public bool Excluded {get;private set;}
+  readonly DispatcherTimer promptTimer=new DispatcherTimer(DispatcherPriority.Background);
+  readonly System.Diagnostics.Stopwatch promptClock=new System.Diagnostics.Stopwatch();
+  readonly Button promptPlay,promptMirror;
+  readonly Slider promptRate;
+  readonly StackPanel promptBar;
+  double promptOffset;
+  internal bool Scrolling {get{return promptTimer.IsEnabled;}}
+  internal void StopScroll(){
+   promptTimer.Stop();promptClock.Reset();promptPlay.Content="滚动";
+  }
+  internal void ToggleScroll(){
+   if(Scrolling){StopScroll();return;}
+   if(Editing||!IsVisible||Editor.ExtentHeight<=Editor.ViewportHeight)return;
+   promptOffset=Editor.VerticalOffset;
+   if(promptOffset>=Editor.ExtentHeight-Editor.ViewportHeight-.5){
+    promptOffset=0;Editor.ScrollToHome();
+   }
+   promptPlay.Content="暂停";promptClock.Restart();promptTimer.Start();
+  }
+  internal void StepPrompt(int direction){
+   StopScroll();
+   Editor.ScrollToVerticalOffset(Math.Max(0,Editor.VerticalOffset+direction*Editor.FontSize*1.55));
+  }
+  internal void MirrorPrompt(){
+   controller.Store.Draft.Mirror=!controller.Store.Draft.Mirror;
+   controller.Store.Changed();ApplyMirror();
+  }
+  void ApplyMirror(){
+   bool mirrored=!Editing&&controller.Store.Draft.Mirror;
+   Editor.RenderTransformOrigin=new Point(.5,.5);
+   Editor.RenderTransform=mirrored?new ScaleTransform(-1,1):Transform.Identity;
+   promptMirror.Content=mirrored?"还原":"镜像";
+  }
+  Button PromptButton(string label,Action action,string hint){
+   var button=UI.Button(label,action);
+   button.Width=39;button.MinWidth=0;button.Height=button.MinHeight=24;
+   button.Padding=new Thickness(0);button.FontSize=11;button.Margin=new Thickness(0,0,3,0);
+   button.Foreground=UI.Brush("#293037");button.ToolTip=hint;return button;
+  }
   public MemoWindow(MemoController owner,Window relativeTo){controller=owner;Title="DogSC · 备忘录";Width=390;Height=420;MinWidth=300;MinHeight=280;MaxWidth=760;MaxHeight=1000;
    WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;Topmost=true;ShowInTaskbar=false;ShowActivated=false;FontFamily=relativeTo.FontFamily;FontSize=12;Resources=UI.LightSurfaceResources(relativeTo.Resources);
    UI.TextClarity(this,true);Editing=string.IsNullOrEmpty(owner.Store.Draft.Text);
    var root=new Grid {Margin=new Thickness(7)};Content=root;
    paper=new Border {CornerRadius=new CornerRadius(20),BorderBrush=new SolidColorBrush(Color.FromArgb(204,255,255,255)),BorderThickness=new Thickness(1)};paper.Effect=new System.Windows.Media.Effects.DropShadowEffect {BlurRadius=12,Opacity=.15,ShadowDepth=3};root.Children.Add(paper);
-   var grid=new Grid();grid.RowDefinitions.Add(new RowDefinition {Height=new GridLength(68)});grid.RowDefinitions.Add(new RowDefinition());grid.RowDefinitions.Add(new RowDefinition {Height=new GridLength(84)});paper.Child=grid;
+   var grid=new Grid();grid.RowDefinitions.Add(new RowDefinition {Height=new GridLength(68)});grid.RowDefinitions.Add(new RowDefinition());grid.RowDefinitions.Add(new RowDefinition {Height=new GridLength(114)});paper.Child=grid;
    var header=new DockPanel {Margin=new Thickness(15,11,15,10)};grid.Children.Add(header);
    var close=UI.Button("×",()=>controller.Hide());close.Foreground=UI.Brush("#293037");close.FontSize=17;close.Width=28;close.Height=28;close.MinHeight=28;close.Padding=new Thickness(0);close.Background=Brushes.Transparent;close.BorderBrush=Brushes.Transparent;close.ToolTip="收起备忘录";DockPanel.SetDock(close,Dock.Right);header.Children.Add(close);
    var modes=new StackPanel {Orientation=Orientation.Horizontal};var modeWell=new Border {Child=modes,Background=UI.Brush("#10000000"),CornerRadius=new CornerRadius(10),Margin=new Thickness(5,0,8,0),VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(modeWell,Dock.Right);header.Children.Add(modeWell);
@@ -88,6 +129,36 @@ namespace DogSC.Replica {
    placeholder=UI.Text("写下或粘贴要讲的内容…",owner.Store.Draft.FontSize,"#7A858C");placeholder.FontFamily=Editor.FontFamily;placeholder.Margin=new Thickness(13,12,13,12);placeholder.IsHitTestVisible=false;body.Children.Add(placeholder);
    Editor.TextChanged+=(s,e)=>{owner.Store.Draft.Text=Editor.Text;owner.Store.Changed();placeholder.Visibility=Editor.Text.Length==0?Visibility.Visible:Visibility.Collapsed;ShowSaveState();};
    var footer=new StackPanel {Margin=new Thickness(17,9,17,13)};Grid.SetRow(footer,2);grid.Children.Add(footer);
+   promptBar=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,6)};
+   footer.Children.Add(promptBar);
+   promptPlay=PromptButton("滚动",ToggleScroll,"开始或暂停自动提词（空格）");
+   promptMirror=PromptButton("镜像",MirrorPrompt,"水平翻转文字，适配提词镜");
+   promptBar.Children.Add(promptPlay);
+   foreach(int direction in new[]{-1,1}){
+    var step=PromptButton(direction<0?"↑":"↓",()=>StepPrompt(direction),direction<0?"上一行":"下一行");
+    step.Width=24;promptBar.Children.Add(step);
+   }
+   promptBar.Children.Add(promptMirror);
+   promptRate=new Slider {Minimum=8,Maximum=80,Value=owner.Store.Draft.PromptRate,Width=93,
+     VerticalAlignment=VerticalAlignment.Center,ToolTip="自动提词速度，每秒 8 到 80 个逻辑像素"};
+   promptRate.ValueChanged+=(s,e)=>{owner.Store.Draft.PromptRate=promptRate.Value;owner.Store.Changed();};
+   promptBar.Children.Add(promptRate);
+   promptTimer.Interval=TimeSpan.FromMilliseconds(25);
+   promptTimer.Tick+=(s,e)=>{
+    promptOffset+=promptRate.Value*Math.Min(.15,promptClock.Elapsed.TotalSeconds);promptClock.Restart();
+    Editor.ScrollToVerticalOffset(promptOffset);
+    if(promptOffset>=Editor.ExtentHeight-Editor.ViewportHeight)StopScroll();
+   };
+   IsVisibleChanged+=(s,e)=>{if(!IsVisible)StopScroll();};
+   Editor.PreviewMouseWheel+=(s,e)=>StopScroll();
+   Editor.PreviewMouseDown+=(s,e)=>StopScroll();
+   PreviewKeyDown+=(s,e)=>{
+    if(Editing||Keyboard.Modifiers!=ModifierKeys.None||promptRate.IsKeyboardFocused)return;
+    if(e.Key==Key.Space)ToggleScroll();
+    else if(e.Key==Key.Up||e.Key==Key.Down)StepPrompt(e.Key==Key.Up?-1:1);
+    else return;
+    e.Handled=true;
+   };
    var fontRow=new DockPanel();footer.Children.Add(fontRow);saveState=UI.Text("自动保存到本机",10,"#788186");saveState.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(saveState,Dock.Right);fontRow.Children.Add(saveState);
    var sizing=new StackPanel {Orientation=Orientation.Horizontal};fontRow.Children.Add(sizing);smaller=UI.Button("A−",()=>SetSize(controller.Store.Draft.FontSize-2));larger=UI.Button("A＋",()=>SetSize(controller.Store.Draft.FontSize+2));
    foreach(var b in new[]{smaller,larger}){b.Foreground=UI.Brush("#293037");b.Width=28;b.Height=26;b.MinHeight=26;b.Padding=new Thickness(0);b.FontSize=12;b.Margin=new Thickness(0);b.Background=Brushes.White;b.BorderBrush=UI.Brush("#10000000");}smaller.ToolTip="缩小备忘录字号";larger.ToolTip="放大备忘录字号";
@@ -105,7 +176,9 @@ namespace DogSC.Replica {
   public static FrameworkElement MemoIcon(double size=17){var p=new System.Windows.Shapes.Path {Data=Geometry.Parse("M3,3 L21,3 21,21 3,21 Z M7,8 L17,8 M7,12 L17,12 M7,16 L14,16"),Stroke=UI.Brush("#35464B"),StrokeThickness=1.6,StrokeLineJoin=PenLineJoin.Round};var canvas=new Canvas {Width=24,Height=24};canvas.Children.Add(p);return new Viewbox {Width=size,Height=size,Child=canvas};}
   Button ModeButton(string title,bool editing){var b=UI.Button(title,()=>SetMode(editing));b.Foreground=UI.Brush("#293037");b.Width=38;b.Height=27;b.MinHeight=27;b.Padding=new Thickness(0);b.FontSize=11;b.BorderBrush=Brushes.Transparent;b.Margin=new Thickness(2,3,2,3);b.ToolTip=editing?"编辑备忘录":"切换到阅读，避免误改文稿";return b;}
   public void SetMode(bool editing){Editing=editing;UpdateMode();controller.Store.Flush();ShowSaveState();}
-  void UpdateMode(){int start=Editor.SelectionStart,length=Editor.SelectionLength;Editor.IsReadOnly=!Editing;Editor.Select(start,length);edit.Background=Editing?Brushes.White:Brushes.Transparent;read.Background=Editing?Brushes.Transparent:Brushes.White;placeholder.Visibility=Editor.Text.Length==0?Visibility.Visible:Visibility.Collapsed;}
+  void UpdateMode(){
+   StopScroll();ApplyMirror();promptBar.Visibility=Editing?Visibility.Collapsed:Visibility.Visible;
+   int start=Editor.SelectionStart,length=Editor.SelectionLength;Editor.IsReadOnly=!Editing;Editor.Select(start,length);edit.Background=Editing?Brushes.White:Brushes.Transparent;read.Background=Editing?Brushes.Transparent:Brushes.White;placeholder.Visibility=Editor.Text.Length==0?Visibility.Visible:Visibility.Collapsed;}
   public void SetSize(double size){controller.Store.Draft.FontSize=EditDocument.Clamp(size,16,40);controller.Store.Changed();RefreshTypography();}
   void RefreshTypography(){double size=controller.Store.Draft.FontSize;Editor.FontSize=size;TextBlock.SetLineHeight(Editor,size*1.55);TextBlock.SetLineStackingStrategy(Editor,LineStackingStrategy.BlockLineHeight);placeholder.FontSize=size;fontValue.Text=size.ToString("0");smaller.IsEnabled=size>16;larger.IsEnabled=size<40;}
   void RefreshPaper(){double opacity=controller.Store.Draft.Opacity;paper.Background=new LinearGradientBrush(Color.FromArgb((byte)Math.Round(255*opacity),255,255,255),Color.FromArgb((byte)Math.Round(255*opacity),246,248,249),45);opacityValue.Text=(opacity*100).ToString("0")+"%";}
@@ -138,6 +211,14 @@ namespace DogSC.Replica {
    Check(new MemoStore(memo.Store.FilePath).Draft.Text==text,"Debounced Unicode text persistence");
    panel.Editor.Select(0,4);int selectionLength=panel.Editor.SelectionLength;panel.SetMode(false);Check(panel.Editor.IsReadOnly&&panel.Editor.SelectionLength==selectionLength&&selectionLength==4,"Reading mode must preserve selectable text");panel.SetMode(true);Check(!panel.Editor.IsReadOnly&&panel.Editor.Text==text,"Editing switch lost text");
    panel.SetSize(100);Check(panel.Editor.FontSize==40,"Font maximum");panel.SetSize(0);Check(panel.Editor.FontSize==16,"Font minimum");panel.SetSize(22);panel.BackgroundSlider.Value=.55;Check(panel.Opacity==1&&panel.Editor.Opacity==1&&panel.Editor.Text==text,"Background opacity faded text");panel.BackgroundSlider.Value=.92;
+   panel.Editor.Text=new StringBuilder().Insert(0,"示例提词文本\r\n",28).ToString();panel.SetMode(false);
+   panel.Editor.ScrollToHome();await Task.Delay(150);panel.ToggleScroll();await Task.Delay(450);
+   Check(panel.Scrolling&&panel.Editor.VerticalOffset>0,"Automatic prompt scroll");
+   panel.StepPrompt(1);await Task.Delay(100);
+   Check(!panel.Scrolling&&panel.Editor.VerticalOffset>25,"Manual prompt line");
+   panel.MirrorPrompt();Check(panel.Editor.RenderTransform.Value.M11<0,"Prompt mirror");
+   panel.SetMode(true);Check(panel.Editor.RenderTransform.Value.M11>0,"Mirrored editor");
+   panel.MirrorPrompt();panel.Editor.Text=text;
    memo.SuspendSelection();Check(!memo.Visible&&memo.Suspended,"Area selection suspension");memo.ResumeSelection(studio.Window);Check(memo.Visible,"Area selection restore");
    panel.Editor.AppendText("\r\n保存测试");memo.Hide();Check(new MemoStore(memo.Store.FilePath).Draft.Text.EndsWith("保存测试"),"Hide must flush pending text");memo.Show(studio.Window);panel.Editor.Text=text;panel.SetMode(false);await Task.Delay(350);UI.SaveImage((FrameworkElement)panel.Content,Path.Combine(Media.Root,"bin","memo-preview.png"));
    memo.Store.Draft.Left=-100000;memo.Store.Draft.Top=-100000;panel.Fit(studio.Window);panel.RememberFrame();Check(panel.Left>=SystemParameters.WorkArea.Left&&panel.Top>=SystemParameters.WorkArea.Top,"Off-screen frame was not clamped");

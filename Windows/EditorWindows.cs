@@ -69,7 +69,7 @@ namespace DogSC.Replica {
   Task stopTask;Exception recordingFailure;
   public bool IsRecording{get{return take!=null||busy;}}
   public RecorderWindow(Studio host){InitializeRecorderSurface(host);}
-  void UpdateMemoButton(){memoButton.Background=UI.Brush(studio.Memo.Visible?"#D6F2E6":"#FFFFFF");memoButton.ToolTip=studio.Memo.Visible?"收起备忘录":"打开备忘录";}
+  void UpdateMemoButton(){memoButton.Background=UI.Brush(studio.Memo.Visible?"#D6F2E6":"#FFFFFF");memoButton.ToolTip=studio.Memo.Visible?"收起备忘录":"备忘录与提词器";}
   string RecordFolder(){string path=Updates.RecordingFolder;Directory.CreateDirectory(path);return path;}
   void SelectMode(string name){int previous=Math.Max(0,sources.SelectedIndex);mode=name;sources.Items.Clear();sources.DisplayMemberPath="";target=IntPtr.Zero;
    cameraButton.IsEnabled=name!="设备";
