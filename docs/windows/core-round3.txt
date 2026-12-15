@@ -1,0 +1,13 @@
+Linux amd64, 2026-12-15 UTC. 08bb872 | editor timeline parity export-correctness motion-stability effects-core export-performance
+Microsoft (R) Visual C# Compiler version 3.11.0-4.21403.6 (ae1fff34)
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+PASS
+PASS: encoded frame counters and missing/repeated ID detection, cross-project pin, deduplication and reopen after unpin, continuous preview across holds and speed changes, legacy v2 upgrade, detached stem beyond primary trim, offline HTML motion, dynamic background, push, bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.
+PASS: SRT join and rendering, crop projection, 3D focus, mixed tones, camera join/overlay/cuts, markers, non-destructive edits, detached effect copy, placement and snap, attributes, silent HEVC export.
+PASS: direct trimmed export preserves scene and matching audio; reordered/slow cuts preserve timing; M4A order/pitch, mute, missing track, existing file, cancellation cleanup.
+PASS: smooth sample transitions, 30/90 Hz consistency, jitter suppression, hidden cursor and segment boundaries, deterministic seeking, indexed click effects over 240000 samples; actual exported zoom follows pointer.
+PASS: legacy migration; cursor styles, clicks, idle hide, timing, cuts/reorder/speed; timed local blur/spotlight; transparent embedded stickers, layers, rotation, backdrop/suppression, animations; save/reopen after image removal; actual MP4 export.
+PASS: 3s 1280x720 @ 30 fps. Motion=False requestedHardware=False actual=-pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 18
+PASS static: 61 named elements, 57 C# lookups, 11 theme references
+PASS: group rules, rejection cases, FFV1/MP4 probe and video metrics. No native measurements.

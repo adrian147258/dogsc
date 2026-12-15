@@ -50,7 +50,7 @@ ZIP 版：完整解压到可写文件夹，双击 Windows/bin/DogSC.Windows.exe�
 
 这是根据 DogSC 开源项目适配的 Windows 开发体验版，并非原作者官方发行版。
 光标使用 Windows 矢量形状，部分手形与原版有差异；模糊、阴影和光晕采用 Windows 绘制。
-相邻贴图的复杂衔接、摄像头联动尚未完成。本开发分支已加入可选摄像头、系统声、标记、效果复制与 M4A 导出。设备兼容性与同步仍需 Windows 实测。
+相邻贴图的复杂衔接、摄像头联动尚未完成。本开发分支已加入可选摄像头、双路声音、滚动提词、标记、效果复制、多素材、画中画、分离声音、定格、收藏、本机听写、文字动效与 M4A 导出。设备兼容性、同步、界面和流畅度仍需 Windows 实测。收藏会在本机保留原素材完整副本。使用新功能的工程请用新版打开。
 完整功能及已知差异见 Windows/README.md。
 遇到问题，可提供录制目录中的 capture-backend.txt、capture-performance.txt；启动错误在 Windows/bin/last-error.txt。
 

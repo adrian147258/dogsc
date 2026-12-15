@@ -6,13 +6,13 @@ Windows 起点为 [Beta 3](https://github.com/adrian147258/dogsc/tree/22a76d5611
 
 下列权重和阈值是本分支建议。功能和交互按行内以「、」分开的检查点等分，需两端相同输入、可复现步骤与通过证据才计该点。性能各行需所有指定档通过，速度至少达到可比基准的 90%，掉帧率差不超过 2 个百分点，帧间隔 P95 不超过对照的 1.1 倍。UI 按同逻辑窗口、字体比例和状态截图对比，控件位置和尺寸偏差不超过 5%，无截断且可操作。P4 要求帧数和尺寸一致、时长及音画偏差均不超过 1 帧。相同无损参照下 SSIM 差不超过 0.005 且 PSNR 差不超过 0.5 dB，人工审查不得有新增黑边、错色或明显细节损失。每项需保存版本、硬件、日志或截图、实测值与日期。待测、缺失、仅静态检查或仅 Linux 核心测试均不计已通过。总分母 100，目标 90。未建立 Mac 和 Windows 配对实测，当前不报告相似度。没有平台豁免。
 
-2026-12-15，第二轮实现检查点 `e964f0c`。先看末列。「核心」表示云端合成素材通过对应测试子集。「静态」表示核查了代码或 XAML。「待测」表示尚缺桌面或硬件证据。「缺」直接保留在分母。原版对照见 [v0.1.2 录制至关于](../../README.upstream.md) 和 [0.3.1 功能及快捷键](https://github.com/laogou717/dogsc/blob/532241918aa390b93f94ccc7608ec8f4ce234999/README.md#功能)。
+2026-12-15，第三轮实现检查点 `08bb872`。先看末列。「核心」表示云端合成素材通过对应测试子集。「静态」表示核查了代码或 XAML。「待测」表示尚缺桌面或硬件证据。「缺」直接保留在分母。原版对照见 [v0.1.2 录制至关于](../../README.upstream.md) 和 [0.3.1 功能及快捷键](https://github.com/laogou717/dogsc/blob/532241918aa390b93f94ccc7608ec8f4ce234999/README.md#功能)。
 
 |编号|权重|参考点和复测内容|起点检查和证据位置|分支实现与验证状态|
 |---|---:|---|---|---|
 |R1|4|显示器、窗口、区域、倒计时与来源锁定、暂停续录和恢复|CaptureEngine / RecordingPause，实机待测|保留桌面复制和 GDI。录制、恢复与跨屏待测，见 fps、motion-pause 和 capture-recovery|
 |R2|4|麦克风、系统声、双路同步与音量、静音|仅麦克风和总音量，实机待测|原录制保留混音和麦克风、系统声两条独立流。timeline 核心通过暂停拼接后分别静音与频率检测。实机输入和漂移待测|
-|R3|4|摄像头同录、独立素材、相机布局与运动、单录相机与提词器、手机或平板采集|CameraMotion.swift，缺失|CameraTrack 和 CameraBeauty 已接入取景、蒙版、提亮与磨皮。相机拼接、运动和合成色块通过。真人自然度与设备未测，缺 iOS 原生直连与专用提词器|
+|R3|4|摄像头同录、独立素材、相机布局与运动、单录相机与提词器、手机或平板采集|CameraMotion.swift，缺失|CameraTrack 和 CameraBeauty 已接入取景、蒙版、提亮与磨皮。相机拼接、运动和合成色块通过。阅读页加入逐行、滚动与镜像提词。真人效果、设备与窗口排除待测，缺语音跟读与 iOS 原生直连|
 |R4|3|录制标记快捷键、按源时间保存与跳转、删除与撤销|RecordingMarker.swift，缺失|TimelineCommands、TimelineEdits 已接入。核心通过标记保存、映射、裁短与恢复。快捷键冲突和撤销待测|
 |R5|3|备忘录编辑阅读与恢复、排除辅助窗、录制中另开工程、停止后进入编辑|RecorderMemo / EditorWindows，部分，待测|录制条可打开编辑器，保存后可切换。memo 与 ui 待测。辅助窗排除范围与原作有差异|
 |E1|5|分割与裁剪、波纹删除与重排、变速与恢复、缩略图和波形、吸附、撤销重做|EditorApp / EditorTimelineAppearance，待测|主轨插入、分割、定格、多个文件与独立视频/音频素材已接入。核心通过混合比例和时间映射。多轨拖拽和波形待测|
@@ -21,7 +21,7 @@ Windows 起点为 [Beta 3](https://github.com/adrian147258/dogsc/tree/22a76d5611
 |E4|4|比例与裁切、位置边距、圆角阴影、壁纸渐变和动态背景、外框和预设|SceneLayout / EditorInspectorAppearance，部分，待测|四边裁切、流光动态背景与画框已接入，核心通过几何、动态背景和竖屏检查。缺部分样机与视频壁纸|
 |E5|3|贴图层级动画和衔接、柔化与突出、随运镜投影、聚光|EditorEffects，部分，待测|effects-core 通过层级、透明贴图、动画、柔化和突出。缺复杂相邻衔接和相机联动|
 |E6|4|复制缩放、屏幕 3D、相机运动、贴图、柔化、属性粘贴、指针优先与边缘吸附|EditorEffectTransfer.swift，缺失|parity 核心覆盖五类、深拷贝、吸附、属性保时长和越界拒绝。指针和 UI 撤销待测|
-|E7|3|项目保存重开、素材自包含与收藏、旧项目、工程包互通|独立 .dogscwin 格式，部分，待测|ProjectFolder 兼容 v2，扩展工程用 v3。移动后重开及多轨去重测试通过，缺跨项目收藏库和 Mac 工程互通|
+|E7|3|项目保存重开、素材自包含与收藏、旧项目、工程包互通|独立 .dogscwin 格式，部分，待测|ProjectFolder 兼容 v2，扩展工程用 v3。MediaLibrary 收藏、移动重开、跨工程去重、取消收藏后项目可用及旧工程升级通过。缺 Mac 工程互通|
 |N1|3|定格帧、多段素材合轨、视频叠加与蒙版、美颜校准、分离与人声压低和响度|上游 0.3.1 功能表，缺失|MediaTimeline、LayerRenderer、AudioTimeline、CameraBeauty 已接入。timeline 核心通过混合画幅、主轨定格与副轨定格模型、蒙版、音画分离、背景压低、响度处理和美颜。设备与视觉听感待测|
 |N2|3|本机识别与双语字幕、SRT 导入导出、HTML 动效与文字、CLI 助手与 MCP 和操作撤销|上游 0.3.1 功能表，缺失|Windows 离线听写已接入，缺语言包实测。双语 SRT 对齐和受限 HTML 文字动效通过核心测试。缺自动翻译、完整 Web 动效、AI 助手与 MCP|
 |U1|4|录制条、设备状态和交互、备忘录、权限和失败引导|docs/images/recorder.png，待测|静态。设备默认关闭、错误提示、录制时标记与返回入口。待 parity-ui 及拒绝权限场景|
@@ -30,10 +30,70 @@ Windows 起点为 [Beta 3](https://github.com/adrian147258/dogsc/tree/22a76d5611
 |U4|2|设置和关于、更新与源码反馈、作者支持入口、快捷键速查、中英文|Updates，部分，待测|静态。ProjectActions 提供关于、原作、源码、反馈、原作者自愿支持和 Ctrl+/。保留更新，缺完整设置与英文|
 |X1|6|MP4 原始和 1080p/1440p/4K、30/60 FPS、H.264/HEVC 和三档质量、字幕和声音同步、取消重试|StudioRenderer，部分，待测|MP4 核心通过多素材、定格、视频叠加、标题、画幅和多分辨率。实机全组合与 GPU 未测|
 |X2|3|M4A 音频、变速与重排、音量、无音轨和取消|AudioOnlyExportPipeline.swift，缺失|M4A 核心通过重排、变速、音量、混音、人声压低、无轨拒绝与取消，实机待测|
-|P1|7|持续采集 1080p30/60 与 4K60，掉帧、重复帧、帧间隔、音画漂移和资源|CaptureSmoothnessTests，待测|CaptureSmoothnessTests、capture-performance.txt 已有记录点。云端无桌面，未测|
-|P2|7|预览 1080p30/60 与 4K60，首帧、跳转、帧间隔、慢帧追赶和同步|PlaybackRateTests，待测|RenderSnapshot、播放缩放和界面刷新优化。PlaybackRateTests 已加首帧和 P95 统计。未测|
-|P3|8|等质同硬件软件编码耗时与帧率、硬件编码分列|Benchmark，待测|Linux CPU 同机对比见第二轮记录。Windows 同机及 Mac 和 Windows 体验对比均待测|
-|P4|4|尺寸帧数时长、同源 SSIM/PSNR、音画误差、细节和色彩|ExportCorrectnessTests，待测|仅 clean 与输入比较 SSIM/PSNR，另有 FFprobe 和音调抽样。未测同源双端画质与漂移|
+|P1|7|持续采集 1080p30/60 与 4K60，掉帧、重复帧、帧间隔、音画漂移和资源|CaptureSmoothnessTests，待测|CaptureCadence 已验证合成帧号回读及漏帧检测。-CaptureMatrix 采集实测与长时漂移待测|
+|P2|7|预览 1080p30/60 与 4K60，首帧、跳转、帧间隔、慢帧追赶和同步|PlaybackRateTests，待测|复用帧缓存。短多轨跳转及连续解码核心通过。-PreviewMatrix 提供九档 WPF 计时与跳转测试。实机未测|
+|P3|8|等质同硬件软件编码耗时与帧率、硬件编码分列|Benchmark，待测|Linux CPU 同机和多轨测量见第三轮记录。Windows 同机及 Mac 和 Windows 体验对比均待测|
+|P4|4|尺寸帧数时长、同源 SSIM/PSNR、音画误差、细节和色彩|ExportCorrectnessTests，待测|无效果对输入、拼接前后成片的 SSIM/PSNR，另有 FFprobe 和片尾音调抽样。未测同源双端画质与漂移|
+
+## 第三轮检查点
+
+截至 2026-12-15，应用与测试代码到 `08bb872`。**24 项共 100 权重，仍缺双端实机证据，无法认定达到 90%。** 录制、编辑、界面、预览和导出均无平台豁免。本轮确认的是合成素材的核心行为和有限的 Linux CPU 测量。
+
+### 实现和可靠性
+
+- `a771e9c` 对短静态拼接用一个 FFmpeg 滤镜图。最多 8 段，合计不超过 12,582,912 个源像素，并限制命令行长度。复杂画面及大工程仍逐段解码。累计帧边界、音视频时长和帧率分别校验。修复了主片段裁短后同源分离音轨缺声和 v2 工程升级时末尾舍入容差问题。
+- `cd044e5` 复用预览画布与 WPF 写入表面。满足上述规模条件且已混音或无声音的片段用同一个视频解码时钟。已检查从开头、定格中间和变速段起播的每一帧。采集进度读取脱离 UI 调度。实际首帧、掉帧、同步仍待设备验证。
+- `f089e5e` 处理了一个不能仅靠帧数发现的失败。旧多轨样例中，视频和音轨均为 3 秒，最后一次试验主声音却在约 2.66 秒中断。[原始异常](montage.json) 保留供审计，排除其速度结论。独立重放旧压低滤镜 32 次，1 次提前失声。将人声压低的两路输入按 1,024 个采样点对齐，控制轨尾部加静音后再按工程时长裁切。临时隔离试验连续 160 次解码结果相同。可复跑的 EXE 基准每次检查插入段 880 Hz 和片尾 440 Hz。仍需长期和真人声音测试。
+- `9c8559d` 在备忘录阅读页加入逐行、自动滚动、镜像与调速。收起、编辑时停止，继续使用窗口排除与不支持时隐藏。无语音跟读及偏稿提示。`4f5d1fc` 加入跨工程本地音视频收藏，按内容去重，取消收藏保留工程所需文件。收藏会复制原文件全部内容，并占用本地磁盘。移动原件和取消收藏后重开工程通过，管理界面待测。
+- [第三轮日志](core-round3.txt) 包含以 Roslyn C# 5 和 .NET Framework 4.8 引用程序集编译全部 Windows 源码、通过 Mono 调用正常 EXE 七个无界面测试入口，以及 XAML 静态检查和配对规则自测。合成 H.264 帧编号已经历编码和回读，正确识别故意制造的漏帧、重复和静止。云端没有运行 WPF 桌面、Windows 采集或 macOS 原版。
+
+### 同机 Linux 核心测量
+
+Debian 13 x64，AMD EPYC 9V74，容器限 2 CPU、8 GiB，Mono 6.12、FFmpeg 7.1.5。以下均为 1280×720、30 fps、3 秒、H.264 libx264 veryfast、CRF 18、yuv420p 和 AAC。预热一次，另测四次取中位数。前两行是 [Beta 3 与 cd044e5 的交替测试](export-r3.json)，后两行在 Beta 3 没有等价操作，使用 [5fb985b 与修复后的 f089e5e](montage-fixed.json) 的完整 EXE 顺序分批测量。分批更易受主机负载影响。各组原始耗时、文件大小、输入和输出哈希在记录中，绝对耗时不能外推到原生系统。
+
+|场景|之前 / 秒|之后 / 秒|耗时变化|校验与限制|
+|---|---:|---:|---:|---|
+|无效果|1.2920|0.6960|−46.13%|90 帧。对有损输入的 SSIM 0.996282 → 0.997171，PSNR 43.856 → 46.712 dB。体积增加约 4.6%|
+|默认画框|1.3145|1.1715|−10.88%|90 帧，体积增加约 3.9%。没有同源无损画框参考|
+|拼接、竖屏、定格和 2 倍速|1.3154|0.9170|−30.28%|90 帧。新旧成片互比 SSIM 0.996681，PSNR 45.322 dB。540,893 → 568,231 字节。早先另两次优化版中位数为 1.084 和 1.069 秒|
+|以上再加圆形叠加、标题、混音和人声压低|2.0643|1.7517|−15.15%|90 帧，修复后五份 MP4 与旧版成功输出 SHA-256 一致|
+
+另测 Beta 3 运镜重排为 89 帧、2.966667 秒，改版为 90 帧、3 秒，**不比较速度**。1080p60 多轨样例单次 4.645 秒、180 帧、38.75 帧/秒。以上结果不能证明相对原作速度或等质达标。P4 仍需两端与同一份无损成片参照比较、核对同步偏差及目视复核。
+
+### 复跑新增项目
+
+从仓库根目录执行，环境准备见后文。每次 EXE 测量后先保存结果，日志中的 Artifacts 目录保留本轮媒体。重复选项产生 5 份输出。比较多轨新旧版本时要用两个独立目录和相同 FFmpeg。
+
+```powershell
+$exe = Resolve-Path .\Windows\bin\DogSC.Windows.exe
+Start-Process $exe -Wait -ArgumentList '--export-performance-test --montage --repeat'
+Copy-Item .\Windows\bin\export-performance-results.txt montage.txt
+Start-Process $exe -Wait -ArgumentList '--export-performance-test --layers --repeat'
+Copy-Item .\Windows\bin\export-performance-results.txt layers.txt
+Start-Process $exe -Wait -ArgumentList '--export-performance-test --layers --1080p --60fps'
+.\Windows\verify-parity.ps1 -PreviewMatrix
+# 以下命令会进行真实屏幕采集，限隔离测试账户，关闭通知和私人应用
+.\Windows\verify-parity.ps1 -Capture -CaptureMatrix
+```
+
+`-PreviewMatrix` 对 1080p30、1080p60 和 4K60 各播放 100%、75%、50% 三档，合成素材 4 秒，记录跳转、首帧、提交量和 WPF 合成事件 P95。保持窗口可见。回调不代表物理屏幕刷新，静音测试无法验证同步。`-CaptureMatrix` 每档录制 50 秒动态加 10 秒静止，输出 WPF 提交的帧编号和成片读回的编号、重复、遗漏、帧变化 P95、编码进程 CPU 占用。仅在原生像素足够的主屏运行，要求测试窗口保持前台。未能覆盖全部规格会报告失败并保留结果。合成画面较简单，不代表游戏或真实长会话。启动、原生设备、10 分钟漂移与两端复核仍需按末尾清单完成。
+
+### 原生对比的两种记录
+
+`Windows/tests/native-pair.py` 使用 Python 3 和 PATH 中的 FFmpeg、ffprobe，在本地核对记录。运行 `python Windows/tests/native-pair.py --self-test` 检查两种规则、拒绝项、FFV1 与 MP4 读回及画质指标。生成模板时使用 UTF-8，PowerShell 5.1 可用下列写法。
+
+```powershell
+python Windows/tests/native-pair.py --template windows | Set-Content -Encoding UTF8 A.json
+python Windows/tests/native-pair.py --template native | Set-Content -Encoding UTF8 B.json
+# 填入真实记录并保存后执行
+python Windows/tests/native-pair.py A.json
+python Windows/tests/native-pair.py B.json
+```
+
+- A 组为 Windows Beta 3 与重构的同机回归。必须匹配机型、系统、CPU、GPU、驱动、电源、编码器版本与参数。原生 Windows 还可用 compare-export.py 在同机交替跑三种固定 CPU 场景。
+- B 组为 macOS v0.3.1 与 Windows 重构的整机体验对照。允许实际硬件、编码器实现不同，需分别列出。结论仅针对这两台机器，不能把整机差异归因为代码效率。
+- 两组分别填实际应用的完整提交、素材列表、剪辑动作单、质量目标、实际编码器及日志参数。每份素材和剪辑单都计算哈希，使用相对清单目录的路径。每个 runs 项是成片路径和实测秒数，按预热、四次计时排序。按编码家族、分辨率、帧率、时长、像素与色彩信息、声音规格和实际 CPU 或 GPU 流程分组。硬件回退记入 CPU，不能与 GPU 混算。fps 为字符串，如 60 或 60000/1001。每对独立建档。
+- 可在顶层加 `lossless` 指向同尺寸、同时间基准的无损参照，如 FFV1 MKV。程序对两边最后一次输出分别计算 SSIM、PSNR。设备和编码器字段由操作者依据日志填报，程序不能自动核验硬件真实性。未知色彩标记、同步、画面细节、截图及环境证据仍需人工审核，脚本不产生相似度得分。
 
 ## 第二轮检查点
 
@@ -47,7 +107,7 @@ Windows 起点为 [Beta 3](https://github.com/adrian147258/dogsc/tree/22a76d5611
 
 ## 第一轮历史数据
 
-下文为第一轮基线、实现及复测流程，当前分支以表格末列及第二轮说明为准。
+下文为第一轮基线、实现及复测流程，当前分支以表格末列及第三轮说明为准。
 
 ### 改动前核心测量
 
