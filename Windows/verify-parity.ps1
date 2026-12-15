@@ -1,8 +1,8 @@
 # Windows PowerShell 5.1, run from the checkout, with FFmpeg and ffprobe already provisioned.
 [CmdletBinding()]
-param([switch]$Capture, [switch]$CoreOnly, [switch]$Speech)
+param([switch]$Capture, [switch]$CoreOnly, [switch]$Speech, [switch]$PreviewMatrix)
 $ErrorActionPreference = 'Stop'
-if ($CoreOnly -and $Capture) { throw 'Select either -CoreOnly or -Capture.' }
+if ($CoreOnly -and ($Capture -or $PreviewMatrix)) { throw 'Desktop checks cannot be combined with -CoreOnly.' }
 foreach ($tool in @('ffmpeg','ffprobe')) {
     if (-not (Test-Path (Join-Path $PSScriptRoot "tools/$tool.exe"))) {
         throw "Missing Windows/tools/$tool.exe. See Windows/README.md."
@@ -19,6 +19,7 @@ Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,Current
 & (Join-Path $PSScriptRoot 'tools/ffmpeg.exe') -version | Out-File "$report/ffmpeg.txt"
 $tests = @('editor','timeline','parity','motion-stability','effects-core','export-correctness','export-performance')
 if (-not $CoreOnly) { $tests += @('parity-ui','playback-rate','dialog','visual') }
+if ($PreviewMatrix) { $tests += @('preview-matrix') }
 if ($Speech) { $tests += @('speech') }
 if ($Capture) {
     # Only use on an isolated desktop, with notifications and private apps closed.

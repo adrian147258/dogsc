@@ -1,0 +1,155 @@
+{
+  "base": "22a76d56117b48da4cdc0c98a53705823c1f6d22",
+  "head": "cd044e545bfd282632896981e3ca8730acce056f",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "encoder": "CPU libx264 veryfast CRF 18 yuv420p",
+  "cases": {
+    "clean": {
+      "before": {
+        "times": [
+          1.407,
+          1.296,
+          1.231,
+          1.288
+        ],
+        "bytes": 1480438,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        "warmup": 1.465,
+        "median": 1.292,
+        "sha256": "a25efeffb4b46dc3192b1b4c86ecc5bb26976775b611a58ea483fbc20abd4e68",
+        "ssim": 0.996282,
+        "psnr": 43.855608
+      },
+      "after": {
+        "times": [
+          0.692,
+          0.821,
+          0.7,
+          0.64
+        ],
+        "bytes": 1548068,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        "warmup": 0.642,
+        "median": 0.696,
+        "sha256": "6277013d64368b08e1c4835f4a71555baabd31d4ff201991c9e839da9a385d81",
+        "ssim": 0.997171,
+        "psnr": 46.712343
+      },
+      "identical_files": false,
+      "same_frame_count": true,
+      "time_reduction_pct": 46.13
+    },
+    "default": {
+      "before": {
+        "times": [
+          1.3,
+          1.33,
+          1.329,
+          1.226
+        ],
+        "bytes": 766259,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        "warmup": 1.298,
+        "median": 1.3145,
+        "sha256": "268b4e35ef90a34a64483082a22f5c3aa88cea4ea3bcf7b127acccfd13990cc3"
+      },
+      "after": {
+        "times": [
+          1.184,
+          1.139,
+          1.168,
+          1.175
+        ],
+        "bytes": 795991,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        "warmup": 1.217,
+        "median": 1.1715,
+        "sha256": "26adf9f3235a6629a8a18fb8640a3e5c49538fc11435503ecb72e97fa1a92c36"
+      },
+      "identical_files": false,
+      "same_frame_count": true,
+      "time_reduction_pct": 10.88
+    },
+    "motion": {
+      "before": {
+        "times": [
+          1.563,
+          1.52,
+          1.481,
+          1.533
+        ],
+        "bytes": 925007,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "2.966667",
+          "nb_frames": "89"
+        },
+        "warmup": 1.657,
+        "median": 1.5265,
+        "sha256": "3dbdc42de1bae069f215a9ac7353e1ecb601a3affeeb18bd63a42228b9cdc3b1"
+      },
+      "after": {
+        "times": [
+          1.391,
+          1.488,
+          1.375,
+          1.426
+        ],
+        "bytes": 933887,
+        "stream": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        "warmup": 1.375,
+        "median": 1.4085,
+        "sha256": "f454fce8a71c03adee748fdd82541a1ef97746091552d7d6da9629a3e711a2f7"
+      },
+      "identical_files": false,
+      "same_frame_count": false,
+      "time_reduction_pct": null
+    }
+  },
+  "fixture_sha256": "3e4489ab2b254a4bd8db5fbe4b79e29c1f4437ba6cb0461d4ed55117c3d315f9"
+}
