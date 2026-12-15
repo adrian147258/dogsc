@@ -1,4 +1,5 @@
 """Compare production CPU renderers on the same synthetic input. No desktop capture."""
+import argparse
 import hashlib
 import json
 import os
@@ -10,7 +11,11 @@ import statistics
 import subprocess
 import tempfile
 
-BASE = '22a76d56117b48da4cdc0c98a53705823c1f6d22'
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--round-one', action='store_true', help='compare with a26e6aa instead of Beta 3')
+options = parser.parse_args()
+BASE = ('a26e6aa9fe387645574b876a0cdf3ea96a5f9b5b' if options.round_one else
+        '22a76d56117b48da4cdc0c98a53705823c1f6d22')
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(tempfile.mkdtemp(prefix='dogsc-benchmark-'))
 (OUT / 'bin').mkdir()
@@ -25,7 +30,10 @@ def run(*args):
 
 def compile_version(version):
     paths = []
-    for name in ['DogSC.Windows', 'EditorCore', 'EditorEffects', 'ScreenMotion', 'StableFollow']:
+    files = ['DogSC.Windows', 'EditorCore', 'EditorEffects', 'ScreenMotion', 'StableFollow']
+    if version == 'before' and options.round_one:
+        files.extend(['ExportPipeline', 'TimelineEdits', 'CameraTrack', 'SpatialFocus', 'Subtitles'])
+    for name in files:
         path = 'Windows/' + name + '.cs'
         if version == 'before':
             (OUT / (name + '.cs')).write_bytes(subprocess.check_output(
@@ -82,6 +90,7 @@ for step in range(5):
 for scene, group in report['cases'].items():
     for version, case in group.items():
         case['median'] = round(statistics.median(case['times']), 4)
+        case['sha256'] = hashlib.sha256((OUT / (scene + '-' + version + '4.mp4')).read_bytes()).hexdigest()
         if scene == 'clean':
             for metric, pattern in [('ssim', r'All:([\d.]+)'), ('psnr', r'average:([\d.]+)')]:
                 line = run(ffmpeg, '-hide_banner', '-i', OUT / 'fixture.mp4',
@@ -89,6 +98,7 @@ for scene, group in report['cases'].items():
                     '-lavfi', metric, '-an', '-f', 'null', '-')
                 case[metric] = float(re.search(pattern, line).group(1))
     before, after = (group[v] for v in ('before', 'after'))
+    group['identical_files'] = before['sha256'] == after['sha256']
     group['same_frame_count'] = before['stream']['nb_frames'] == after['stream']['nb_frames']
     group['time_reduction_pct'] = (round(100*(1-after['median']/before['median']), 2)
                                    if before['stream'] == after['stream'] else None)
