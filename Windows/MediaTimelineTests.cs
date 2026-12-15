@@ -123,6 +123,20 @@ namespace DogSC.Replica {
                 shortened.Cuts[0].End=.4;separated.In=.55;separated.End=.95;
                 string shifted=Export(shortened,root,"shifted.m4a");
                 Assert(Tone(shifted,.1,440)>900,"Detached stem after trimming primary");
+                string libraryPath=Path.Combine(root,"library");
+                var library=new MediaLibrary(libraryPath);
+                string duplicate=Path.Combine(root,"不同名称.mp4");
+                File.Copy(blue,duplicate);
+                string pin=library.Pin(duplicate);
+                Assert(pin==library.Pin(blue)&&new MediaLibrary(libraryPath).List().Single()==pin,"Library deduplication");
+                File.Move(duplicate,duplicate+".moved");
+                var other=StudioMedia.Import(red);
+                other.InsertAt(0,new[]{new Cut{Asset=ClipAsset.From(StudioMedia.Import(pin)),End=1}});
+                string savedOther=other.Serialize();
+                library.Unpin(pin);
+                Assert(library.List().Length==0&&File.Exists(pin)&&File.Exists(blue),"Unpin removed original or media");
+                EditDocument.Deserialize(savedOther).Validate();
+                Assert(library.Pin(blue)==pin,"Re-pin duplicates media");
                 var b=ClipAsset.From(StudioMedia.Import(blue));
                 var g=ClipAsset.From(StudioMedia.Import(green));
                 d.Markers.Add(new RecordingMarker{Number=1,SourceTime=.5});
@@ -178,7 +192,7 @@ namespace DogSC.Replica {
                     Assert(format=="pcm_s16le,16000,1"&&Tone(speech,.7,880)>300,"Edited local recognition PCM");
                 }
                 TestStems(root,red);Beauty(root,red);TestMotion(root,red);
-                File.WriteAllText(log,"PASS: continuous preview across holds and speed changes, legacy v2 upgrade, detached stem beyond primary trim, offline HTML motion, dynamic background, push, bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
+                File.WriteAllText(log,"PASS: cross-project pin, deduplication and reopen after unpin, continuous preview across holds and speed changes, legacy v2 upgrade, detached stem beyond primary trim, offline HTML motion, dynamic background, push, bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
             }catch(Exception ex){Environment.ExitCode=1;File.WriteAllText(log,"FAIL\n"+ex+"\nArtifacts: "+root);}
         }
     }

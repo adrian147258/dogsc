@@ -15,6 +15,46 @@ namespace DogSC.Replica {
         const string AudioFiles="音频或视频|*.wav;*.m4a;*.aac;*.mp3;*.flac;*.ogg;*.mp4;*.mov;*.mkv;*.webm";
         bool IsLane {get{return tab=="素材"&&selectedCut<0&&selectedLane>=0&&selectedLane<Doc.Lanes.Count;}}
 
+        readonly MediaLibrary favorites=new MediaLibrary(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DogSC.Windows","Library"));
+        bool libraryOpen;
+        async void SaveFavorite(string path){
+            try{
+                Status("正在复制到本机收藏库…");
+                await Task.Run(()=>favorites.Pin(path));
+                if(closing)return;
+                Status("已收藏 "+Path.GetFileName(path));
+                if(libraryOpen&&Doc!=null)BuildInspector();
+            }catch(Exception ex){Error(ex);}
+        }
+        void ShowFavorites(){
+            inspector.Children.Add(InspectorAction("folder",libraryOpen?"收起收藏库":"跨项目收藏库",()=>{
+                libraryOpen=!libraryOpen;BuildInspector();
+            }));
+            if(!libraryOpen)return;
+            Note("在片段或独立轨中收藏原素材。本机保留独立副本，取消收藏后已引用的工程仍可使用。");
+            try{
+                var paths=favorites.List();
+                if(paths.Length==0)Note("还没有收藏的音视频。");
+                foreach(var path in paths){
+                    Button button=null;
+                    button=InspectorAction(MediaLibrary.IsVideo(path)?"monitor":"sound",Path.GetFileName(path),()=>{
+                        bool video=MediaLibrary.IsVideo(path);
+                        Menu(button,video?new[]{"追加到主轨","插入主轨","叠加视频","添加声音","取消收藏"}:
+                            new[]{"添加声音","取消收藏"},async i=>{
+                            try{
+                                string action=video?new[]{"append","insert","layer","audio","remove"}[i]:(i==0?"audio":"remove");
+                                if(action=="remove"){favorites.Unpin(path);BuildInspector();}
+                                else await ImportClips(new[]{path},action);
+                            }catch(Exception ex){Error(ex);}
+                        });
+                    });
+                    button.ToolTip=path;inspector.Children.Add(button);
+                }
+            }catch(IOException){Note("暂时无法读取本机收藏库。");}
+            catch(UnauthorizedAccessException){Note("没有本机收藏库的访问权限。");}
+        }
+
         void AddMediaButtons(){
             inspector.Children.Add(InspectorAction("plus","将视频追加到主轨…",()=>ChooseMedia("append")));
             inspector.Children.Add(InspectorAction("plus","在播放头插入视频…",()=>ChooseMedia("insert")));
@@ -62,6 +102,7 @@ namespace DogSC.Replica {
         void CutInspector(Cut cut){
             var asset=Doc.AssetOf(cut);
             Section(cut.Hold>0?"定格帧":"主轨片段");Note(Path.GetFileName(asset.Path));
+            inspector.Children.Add(InspectorAction("folder","收藏原素材到本机",()=>SaveFavorite(asset.Path)));
             if(cut.Hold>0){
                 Number("定格时长 / 秒",cut.Hold,v=>{cut.Hold=EditDocument.Clamp(v,.05,3600);Doc.GenerateZooms();});
                 Number("取帧位置 / 秒",cut.Start,v=>{
@@ -106,7 +147,7 @@ namespace DogSC.Replica {
 
         void MediaInspector(){
             if(!IsLane){
-                AddMediaButtons();
+                AddMediaButtons();ShowFavorites();
                 Section("主轨 · "+Doc.Cuts.Count+" 段");
                 double time=0;
                 for(int i=0;i<Doc.Cuts.Count;i++){
@@ -121,6 +162,7 @@ namespace DogSC.Replica {
             var lane=Doc.Lanes[selectedLane];
             inspector.Children.Add(InspectorAction("folder","全部素材",()=>{selectedLane=-1;BuildInspector();DrawTimeline();}));
             Section(lane.Video?"叠加视频":"独立声音");Note(Path.GetFileName(lane.Asset.Path));
+            inspector.Children.Add(InspectorAction("folder","收藏原素材到本机",()=>SaveFavorite(lane.Asset.Path)));
             Number("出现在 / 秒",lane.Start,v=>lane.Start=EditDocument.Clamp(v,0,Math.Max(0,Doc.Length-.01)));
             if(lane.Hold>0)Number("定格时长 / 秒",lane.Hold,v=>lane.Hold=EditDocument.Clamp(v,.05,3600));
             else {
