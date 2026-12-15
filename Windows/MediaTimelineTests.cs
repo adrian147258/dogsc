@@ -191,8 +191,8 @@ namespace DogSC.Replica {
                     string format=p.StandardOutput.ReadToEnd().Trim();p.WaitForExit();
                     Assert(format=="pcm_s16le,16000,1"&&Tone(speech,.7,880)>300,"Edited local recognition PCM");
                 }
-                TestStems(root,red);Beauty(root,red);TestMotion(root,red);
-                File.WriteAllText(log,"PASS: cross-project pin, deduplication and reopen after unpin, continuous preview across holds and speed changes, legacy v2 upgrade, detached stem beyond primary trim, offline HTML motion, dynamic background, push, bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
+                CadenceMarker.Test(root);TestStems(root,red);Beauty(root,red);TestMotion(root,red);
+                File.WriteAllText(log,"PASS: encoded frame counters and missing/repeated ID detection, cross-project pin, deduplication and reopen after unpin, continuous preview across holds and speed changes, legacy v2 upgrade, detached stem beyond primary trim, offline HTML motion, dynamic background, push, bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
             }catch(Exception ex){Environment.ExitCode=1;File.WriteAllText(log,"FAIL\n"+ex+"\nArtifacts: "+root);}
         }
     }

@@ -1,7 +1,8 @@
 # Windows PowerShell 5.1, run from the checkout, with FFmpeg and ffprobe already provisioned.
 [CmdletBinding()]
-param([switch]$Capture, [switch]$CoreOnly, [switch]$Speech, [switch]$PreviewMatrix)
+param([switch]$Capture, [switch]$CoreOnly, [switch]$Speech, [switch]$PreviewMatrix, [switch]$CaptureMatrix)
 $ErrorActionPreference = 'Stop'
+if ($CaptureMatrix -and -not $Capture) { throw 'Use -Capture -CaptureMatrix on a dedicated synthetic desktop.' }
 if ($CoreOnly -and ($Capture -or $PreviewMatrix)) { throw 'Desktop checks cannot be combined with -CoreOnly.' }
 foreach ($tool in @('ffmpeg','ffprobe')) {
     if (-not (Test-Path (Join-Path $PSScriptRoot "tools/$tool.exe"))) {
@@ -25,6 +26,7 @@ if ($Capture) {
     # Only use on an isolated desktop, with notifications and private apps closed.
     $tests += @('ui','memo','fps','motion-pause','pause-guard','recording-work','capture-recovery','smoothness')
 }
+if ($CaptureMatrix) { $tests += @('capture-matrix') }
 foreach ($test in $tests) {
     $arguments = @("--${test}-test")
     if ($test -eq 'visual') { $arguments += '--snapshot-only' }
