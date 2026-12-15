@@ -61,6 +61,11 @@ namespace DogSC.Replica {
                     if(first<0&&n>=.1)first=watch.Elapsed.TotalSeconds;
                 },CancellationToken.None,s=>detail=s,settings);
                 elapsed=watch.Elapsed.TotalSeconds;runs.Add(elapsed);
+                if(args.Contains("--layers")||args.Contains("--montage")){
+                    if(MediaTimelineTests.Tone(output,duration-.16,440)<850||
+                       MediaTimelineTests.Tone(output,duration/3d+.65,880)<850)
+                        throw new Exception("Missing inserted audio or primary tail after mix");
+                }
                 var exported=StudioMedia.Import(output);
                 if(!exported.Audio||exported.Width!=width||exported.Height!=height||
                     Math.Abs(exported.FrameRate-fps)>.1||Math.Abs(exported.Duration-doc.Length)>.1)

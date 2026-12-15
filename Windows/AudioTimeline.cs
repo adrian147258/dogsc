@@ -78,7 +78,13 @@ namespace DogSC.Replica {
                 string speaking=Sum(voice);
                 if(doc.Duck){
                     graph.Append(speaking+"asplit=2[key][speech];\n");
-                    main=Pad(main+"[key]sidechaincompress=threshold=0.025:ratio=8:attack=15:release=350");
+                    // FFmpeg can drain an uneven final sidechain block before
+                    // the last music packet. Feed both clocks equal-size chunks
+                    // with a silent key tail, then trim to the project length.
+                    string block="asetnsamples=n=1024:p=0";
+                    string music=Pad(main+block);
+                    string key=Pad("[key]apad=pad_len=8192,"+block);
+                    main=Pad(music+key+"sidechaincompress=threshold=0.025:ratio=8:attack=15:release=350");
                     speaking="[speech]";
                 }
                 main=Sum(new List<string>{main,speaking});

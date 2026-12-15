@@ -17,7 +17,7 @@ namespace DogSC.Replica {
                 (tone==0?"":"-f lavfi -i sine=frequency="+tone+":sample_rate=48000:duration=1 -c:a aac ")+
                 "-c:v libx264 -preset ultrafast "+Media.Q(file));return file;
         }
-        static double Tone(string path,double at,double hz){
+        internal static double Tone(string path,double at,double hz){
             using(var p=Media.Start("ffmpeg","-v error -ss "+Media.N(at)+" -i "+Media.Q(path)+
                 " -vn -t 0.14 -ac 1 -ar 48000 -f s16le pipe:1",true))
             using(var data=new MemoryStream()){
