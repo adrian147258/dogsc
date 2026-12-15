@@ -68,6 +68,21 @@ namespace DogSC.Replica {
             Assert(Pixel(video,.5).G>150&&Pixel(video,.5,110,40).G<30,"Camera filter and mask output");
         }
 
+        static void TestPreviewPipe(EditDocument doc,double start,int frames,int blue,int green) {
+            const int width=64,height=36;
+            using(var p=Media.Start("ffmpeg",MediaDecode.PreviewPipe(doc,start,30,width,height),true))
+            using(var data=new MemoryStream()){
+                var errors=p.StandardError.ReadToEndAsync();p.StandardOutput.BaseStream.CopyTo(data);p.WaitForExit();
+                int stride=width*height*4;
+                Assert(p.ExitCode==0&&data.Length==frames*stride,"Preview batch length: "+data.Length+" "+errors.Result);
+                var bytes=data.GetBuffer();
+                for(int i=0;i<frames;i++){
+                    int channel=i<blue?2:(i<green?0:1);
+                    Assert(bytes[i*stride+(height/2*width+width/2)*4+channel]>180,"Preview cut or hold at "+i);
+                }
+            }
+        }
+
         static void TestMotion(string root,string red){
             string html;
             using(var reader=new StreamReader(typeof(MotionTitle).Assembly.GetManifestResourceStream("DogSC.Example.dmhtml")))html=reader.ReadToEnd();
@@ -116,6 +131,9 @@ namespace DogSC.Replica {
                 Assert(d.Cuts[hold].Hold==.5&&Math.Abs(d.Length-3)<.0001,"Hold length");
                 int index;Assert(d.SourceTime(.8,out index)==.5&&index==hold,"Hold mapping");
                 Assert(RecordingMarker.OnTimeline(d).Single().Key==1,"Foreign footage duplicated marker");
+                TestPreviewPipe(d,0,90,45,60);
+                TestPreviewPipe(d,.8,66,21,36);
+                TestPreviewPipe(d,1.7,39,0,9);
                 var split=d.RenderSnapshot();
                 Assert(split.SplitAt(.75)==1&&split.Cuts[2].Hold==.25&&d.Cuts[1].Hold==.5,"Detached hold split");
                 var layer=new MediaLane{Video=true,Start=2.1,In=0,End=.8,Asset=b,Mask="圆形",Size=.55,
@@ -160,7 +178,7 @@ namespace DogSC.Replica {
                     Assert(format=="pcm_s16le,16000,1"&&Tone(speech,.7,880)>300,"Edited local recognition PCM");
                 }
                 TestStems(root,red);Beauty(root,red);TestMotion(root,red);
-                File.WriteAllText(log,"PASS: legacy v2 upgrade, detached stem beyond primary trim, offline HTML motion, dynamic background, push, bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
+                File.WriteAllText(log,"PASS: continuous preview across holds and speed changes, legacy v2 upgrade, detached stem beyond primary trim, offline HTML motion, dynamic background, push, bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
             }catch(Exception ex){Environment.ExitCode=1;File.WriteAllText(log,"FAIL\n"+ex+"\nArtifacts: "+root);}
         }
     }

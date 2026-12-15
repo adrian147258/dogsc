@@ -174,17 +174,28 @@ namespace DogSC.Replica {
                 var a=doc.AssetOf(c);return (long)a.Width*a.Height;
             })<=12582912&&doc.Cuts.Sum(c=>doc.AssetOf(c).Path.Length)<12000;
         }
-        internal static string Batch(EditDocument doc,int fps,int w,int h,bool plate,ref int next,out string extra){
+        // Keep the audio mixer and video clock running across cut boundaries.
+        // Seek only affected inputs, including a seek inside a held frame.
+        internal static string PreviewPipe(EditDocument doc,double start,int fps,int w,int h) {
+            int next=0;string sources;
+            string graph=Batch(doc,fps,w,h,false,ref next,out sources,start,true)+"null[video]";
+            return "-v error -filter_complex_threads 2"+sources+" -filter_complex "+
+                Media.Q(graph.Replace("\n",""))+" -map [video] -an -r "+fps+
+                " -fps_mode cfr -pix_fmt bgra -f rawvideo pipe:1";
+        }
+        internal static string Batch(EditDocument doc,int fps,int w,int h,bool plate,ref int next,out string extra,
+                                     double start=0,bool preview=false){
             var args=new StringBuilder();var graph=new StringBuilder();var pads=new StringBuilder();
-            double elapsed=0;int frames=0,n=0;
+            double elapsed=-start;int frames=0,n=0;
             foreach(var c in doc.Cuts){
+                double from=c.At(Math.Max(0,-elapsed));
                 elapsed+=c.Length;
                 int end=checked((int)Math.Ceiling(elapsed*fps-1e-7));
                 if(end<=frames)continue;
                 var asset=doc.AssetOf(c);
-                args.Append(" -threads 1 -ss "+Media.N(c.Start)+" -i "+Media.Q(asset.Path));
+                args.Append(" -threads 1 -ss "+Media.N(from)+" -i "+Media.Q(asset.Path));
                 string pad="[piece"+(n++)+"]";
-                string filter=PerCut(c,c.Start,fps,w,h,end-frames,plate?"rgb24":"yuv420p");
+                string filter=PerCut(c,from,fps,w,h,end-frames,preview?"bgra":plate?"rgb24":"yuv420p");
                 graph.Append("["+(next++)+":v:0]"+filter+",setpts=N/("+fps+"*TB)"+pad+";\n");
                 pads.Append(pad);frames=end;
             }

@@ -19,7 +19,7 @@ namespace DogSC.Replica {
  public sealed class CaptureSession {
   public Process Process;public Task<string> Errors;public Task Progress;public string Backend;
   public int Frames,Duplicated,Dropped;public double OutputSeconds,StartupSeconds;public bool HardwareEncoding;public readonly Stopwatch Clock=new Stopwatch();
-  internal TaskCompletionSource<bool> Ready=new TaskCompletionSource<bool>();
+  internal TaskCompletionSource<bool> Ready=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
   public double CpuSeconds {get{try{return Process.TotalProcessorTime.TotalSeconds;}catch{return 0;}}}
  }
  public static class CaptureEngine {
@@ -85,7 +85,7 @@ namespace DogSC.Replica {
    var imported=await Task.Run(()=>StudioMedia.Import(output));if(imported.Duration<=0||imported.Width<16||imported.Height<16)throw new Exception("录制文件没有可播放的画面，诊断已保留在录制目录。");
    return interrupted;
   }
-  static async Task ReadProgress(CaptureSession session){string line;try{while((line=await session.Process.StandardOutput.ReadLineAsync())!=null){int at=line.IndexOf('=');if(at<0)continue;string key=line.Substring(0,at),value=line.Substring(at+1);int number;long microseconds;if(key=="frame"&&int.TryParse(value,out number))session.Frames=number;else if(key=="dup_frames"&&int.TryParse(value,out number))session.Duplicated=number;else if(key=="drop_frames"&&int.TryParse(value,out number))session.Dropped=number;else if(key=="out_time_us"&&long.TryParse(value,out microseconds))session.OutputSeconds=microseconds/1000000.0;else if(key=="progress"&&session.Frames>0&&session.OutputSeconds>0&&!session.Ready.Task.IsCompleted){session.StartupSeconds=Math.Max(0,session.Clock.Elapsed.TotalSeconds-session.OutputSeconds);session.Ready.TrySetResult(true);}}}catch{} }
+  static async Task ReadProgress(CaptureSession session){string line;try{while((line=await session.Process.StandardOutput.ReadLineAsync().ConfigureAwait(false))!=null){int at=line.IndexOf('=');if(at<0)continue;string key=line.Substring(0,at),value=line.Substring(at+1);int number;long microseconds;if(key=="frame"&&int.TryParse(value,out number))session.Frames=number;else if(key=="dup_frames"&&int.TryParse(value,out number))session.Duplicated=number;else if(key=="drop_frames"&&int.TryParse(value,out number))session.Dropped=number;else if(key=="out_time_us"&&long.TryParse(value,out microseconds))session.OutputSeconds=microseconds/1000000.0;else if(key=="progress"&&session.Frames>0&&session.OutputSeconds>0&&!session.Ready.Task.IsCompleted){session.StartupSeconds=Math.Max(0,session.Clock.Elapsed.TotalSeconds-session.OutputSeconds);session.Ready.TrySetResult(true);}}}catch{} }
  }
  static partial class CapturePerformanceTests {
   [DllImport("user32.dll")]static extern bool GetClientRect(IntPtr hwnd,out RECT rect);
