@@ -67,11 +67,11 @@ namespace DogSC.Replica {
         }
 
         static string OutputArgs(EditDocument doc, string work, int audioInput, string videoFilter,
-                                 string encoder, string result) {
+                                 string encoder, string result,int nextInput=-1) {
             string graph = videoFilter;
             string args = "";
             if(doc.HasAudio){
-                var mix=doc.MixPreview?new AudioTimeline(doc,audioInput,audioInput+1+(videoFilter.Contains("[1:v:0]")?1:0)):null;
+                var mix=doc.MixPreview?new AudioTimeline(doc,audioInput,nextInput<0?audioInput+1:nextInput):null;
                 graph+=(graph.Length==0?"":";\n")+(mix==null?AudioGraph(doc,audioInput):mix.Graph);
                 if(mix!=null)args=mix.Inputs;
             }
@@ -114,18 +114,18 @@ namespace DogSC.Replica {
 
         // A static frame, shadow and background can be drawn just once. Preserve
         // rounded corners using a transparent hole in the same GDI+ scene as preview.
-        static bool StaticScene(EditDocument doc, int width, int height, string work, out string extra, out string graph) {
-            extra = graph = "";
-            if (doc.Titles.Count>0 || doc.Style.Background=="flow" || doc.MultiSource || doc.Lanes.Any(l=>l.Video&&!l.Hidden) || (doc.ShowSubtitles && doc.Subtitles.Count>0) || doc.Style.CropWidth<1 || doc.Style.CropHeight<1 || doc.Camera.Active || doc.Cuts.Count != 1 || doc.Style.Opening > 0 || doc.Overlays.Count != 0 ||
+        static bool StaticScene(EditDocument doc, int width, int height, string work, out string extra, out string graph, out Rectangle rect) {
+            extra = graph = "";rect=Rectangle.Empty;
+            if (doc.Titles.Count>0 || doc.Style.Background=="flow" || (doc.Cuts.Count==1 ? doc.MultiSource : !MediaDecode.CanBatch(doc)) || doc.Lanes.Any(l=>l.Video&&!l.Hidden) || (doc.ShowSubtitles && doc.Subtitles.Count>0) || doc.Style.CropWidth<1 || doc.Style.CropHeight<1 || doc.Camera.Active || doc.Style.Opening > 0 || doc.Overlays.Count != 0 ||
                 doc.ScreenMotions.Count != 0 || doc.Zooms.Any(z=>!z.Automatic || doc.Style.AutoZoom) ||
                 (doc.IndependentCursor && doc.Pointer.Count != 0 && doc.Cursor.Asset != "hidden")) return false;
             var layout = SceneLayout.Make(doc, width, height, new Pose());
             if (!new ScreenProjection(layout.Frame, ScreenMotionModels.Base(doc), width, height).Identity(layout.Frame)) return false;
-            var rect = Rectangle.Round(layout.Video);
+            rect = Rectangle.Round(layout.Video);
             if (rect.Width < 2 || rect.Height < 2 || rect.Left < 0 || rect.Top < 0 ||
                 rect.Right > width || rect.Bottom > height || doc.Style.Border > 0) return false;
             if (rect == new Rectangle(0,0,width,height) && layout.Radius == 0 && layout.Header == 0) {
-                graph = "scale=" + width + ":" + height + ":flags=lanczos[picture]";
+                graph = doc.Cuts.Count==1?"scale=" + width + ":" + height + ":flags=lanczos[picture]":"null[picture]";
                 return true;
             }
             string plate = Path.Combine(work, "frame.png");
@@ -146,7 +146,7 @@ namespace DogSC.Replica {
                 canvas.Save(plate, ImageFormat.Png);
             }
             extra = " -i " + Media.Q(plate);
-            graph = "scale=" + rect.Width + ":" + rect.Height + ":flags=lanczos,format=rgb24,pad=" +
+            graph = (doc.Cuts.Count==1?"scale=" + rect.Width + ":" + rect.Height + ":flags=lanczos,format=rgb24,":"")+"pad=" +
                 width + ":" + height + ":" + rect.Left + ":" + rect.Top +
                 "[screen];[screen][1:v:0]overlay=0:0:format=rgb:repeatlast=1[picture]";
             return true;
@@ -179,13 +179,22 @@ namespace DogSC.Replica {
                     string stage = "渲染画面 · " + encoder.Split(new[]{"-c:v "}, StringSplitOptions.None)[1].Split(' ')[0];
                     progress(.1,stage);
                     token.ThrowIfCancellationRequested();
-                    string extra, filter;
-                    if (StaticScene(doc, width, height, work, out extra, out filter)) {
-                        var cut = doc.Cuts[0];
-                        string graph = "[0:v:0]trim=duration=" + Media.N(cut.End-cut.Start) +
-                            ",setpts=(PTS-STARTPTS)/" + Media.N(cut.Speed) + ",fps=" + fps +
-                            ",tpad=stop_mode=clone:stop_duration=1,trim=end_frame=" + FrameCount(doc.Length,fps) + "," + filter;
-                        Encode(input + extra + OutputArgs(doc, work, 0, graph, encoder, result), doc.Length, stage, progress, token);
+                    string extra, filter;Rectangle rect;
+                    if (StaticScene(doc, width, height, work, out extra, out filter, out rect)) {
+                        int next=extra.Length==0?1:2;
+                        string graph;
+                        if(doc.Cuts.Count==1){
+                            var cut = doc.Cuts[0];
+                            graph = "[0:v:0]trim=duration=" + Media.N(cut.End-cut.Start) +
+                                ",setpts=(PTS-STARTPTS)/" + Media.N(cut.Speed) + ",fps=" + fps +
+                                ",tpad=stop_mode=clone:stop_duration=1,trim=end_frame=" + FrameCount(doc.Length,fps) + "," + filter;
+                        }else{
+                            string sources;
+                            graph=MediaDecode.Batch(doc,fps,rect.Width,rect.Height,extra.Length>0,ref next,out sources)+filter;
+                            extra+=sources;
+                            encoder+=" -r "+fps+" -fps_mode cfr";
+                        }
+                        Encode(input + extra + OutputArgs(doc, work, 0, graph, encoder, result,next), doc.Length, stage, progress, token);
                     } else {
                         RenderTimeline(doc, width, height, fps, work, encoder, result, stage, progress, token);
                     }
@@ -204,7 +213,7 @@ namespace DogSC.Replica {
 
         // The pipe and GDI+ share a buffer for the lifetime of the render. Dispose
         // the native image before unpinning, including on cancellation or failure.
-        sealed class VideoBuffer:IDisposable {
+        internal sealed class VideoBuffer:IDisposable {
             public readonly byte[] Bytes;
             public readonly Bitmap Image;
             GCHandle pin;

@@ -212,21 +212,38 @@ namespace DogSC.Replica {
   async void Play(){if(Doc==null||playing||recordingWorkSuspended)return;if(previewWork!=null)previewWork.Cancel();if(position>=Doc.Length-.05)position=0;playing=true;playbackJobs++;overlayGuides.Children.Clear();Find<Button>("Play").Content=UI.Icon("pause",16);var tokenSource=new CancellationTokenSource();playback=tokenSource;var token=tokenSource.Token;
    try{var doc=Doc.RenderSnapshot();await PrepareSound(doc,token);token.ThrowIfCancellationRequested();var size=PreviewSize(doc);
     size=new D.Size(Math.Max(2,(int)Math.Round(size.Width*previewQuality/2)*2),Math.Max(2,(int)Math.Round(size.Height*previewQuality/2)*2));
-    int playbackFps=Math.Min(90,Math.Max(1,(int)Math.Round(doc.FrameRate)));double start=position;await Task.Run(()=>{
+    int playbackFps=Math.Min(90,Math.Max(1,(int)Math.Round(doc.FrameRate)));double start=position;
+    // Reuse the WPF surface, decode buffer and GDI scene through the entire
+    // playback. The synchronous UI handoff copies the pixels before reuse.
+    var displayed=new WriteableBitmap(size.Width,size.Height,96,96,PixelFormats.Pbgra32,null);
+    var bounds=new Int32Rect(0,0,size.Width,size.Height);
+    string durationLabel="  /  "+UI.Time(doc.Length);
+    var clockLabel=Find<TextBlock>("Timecode");
+    await Task.Run(()=>{
     int first;double src=doc.SourceTime(start,out first);double offset=doc.Cuts.Take(first).Sum(c=>c.Length);
-    using(var evaluator=new MotionEvaluator(doc))using(var wallpaper=doc.Style.Background=="image"&&File.Exists(doc.Style.ImagePath)?D.Image.FromFile(doc.Style.ImagePath):null)using(var cache=new StudioRenderer.SceneCache(doc,size.Width,size.Height,wallpaper)){
+    using(var evaluator=new MotionEvaluator(doc))using(var wallpaper=doc.Style.Background=="image"&&File.Exists(doc.Style.ImagePath)?D.Image.FromFile(doc.Style.ImagePath):null)using(var cache=new StudioRenderer.SceneCache(doc,size.Width,size.Height,wallpaper))
+    using(var output=new StudioRenderer.VideoBuffer(size.Width,size.Height))
+    using(var graphics=D.Graphics.FromImage(output.Image)){
+    graphics.InterpolationMode=D.Drawing2D.InterpolationMode.HighQualityBicubic;
+    graphics.SmoothingMode=D.Drawing2D.SmoothingMode.AntiAlias;
     evaluator.RenderToken=token;for(int i=first;i<doc.Cuts.Count;i++){token.ThrowIfCancellationRequested();var cut=doc.Cuts[i];double from=i==first?src:cut.Start,time=i==first?start:offset;
      double zoom=doc.Zooms.Count>0?doc.Zooms.Max(z=>z.Scale):1;int dw=Math.Min(doc.Width,(int)Math.Ceiling(size.Width*Math.Max(1,zoom*doc.Style.Scale/doc.Style.CropWidth)));dw=Math.Max(2,dw-dw%2);int dh=Math.Max(2,(int)Math.Round((double)dw*doc.Height/doc.Width/2)*2);
      int countFrames=Math.Max(1,(int)Math.Ceiling((offset+cut.Length-time)*playbackFps));
-     using(var p=Media.Start("ffmpeg",MediaDecode.Pipe(doc,cut,from,playbackFps,dw,dh,countFrames),true))using(token.Register(()=>{try{p.Kill();}catch{}}))using(var frame=new D.Bitmap(dw,dh,Imaging.PixelFormat.Format32bppArgb)){
-      var errors=p.StandardError.ReadToEndAsync();var bytes=new byte[dw*dh*4];int n=0;var clock=new Stopwatch();double remaining=offset+cut.Length-time;
-      while(true){token.ThrowIfCancellationRequested();int filled=0,count;while(filled<bytes.Length&&(count=p.StandardOutput.BaseStream.Read(bytes,filled,bytes.Length-filled))>0)filled+=count;if(filled==0)break;if(filled!=bytes.Length)throw new Exception("预览帧不完整。");
+     using(var p=Media.Start("ffmpeg",MediaDecode.Pipe(doc,cut,from,playbackFps,dw,dh,countFrames),true))using(token.Register(()=>{try{p.Kill();}catch{}}))using(var frame=new StudioRenderer.VideoBuffer(dw,dh)){
+      var errors=p.StandardError.ReadToEndAsync();var bytes=frame.Bytes;int n=0;var clock=new Stopwatch();double remaining=offset+cut.Length-time;
+      while(true){token.ThrowIfCancellationRequested();int filled=0,count;while(filled<bytes.Length&&(count=p.StandardOutput.BaseStream.Read(bytes,filled,bytes.Length-filled))>0)filled+=count;if(filled==0){
+        if(!clock.IsRunning&&!token.IsCancellationRequested)throw new IOException("无法读取片段。"+errors.Result);
+        break;
+       }
+       if(filled!=bytes.Length)throw new Exception("预览帧不完整。");
        if(!clock.IsRunning){Window.Dispatcher.Invoke(new Action(()=>{if(!token.IsCancellationRequested&&doc.HasAudio){bool mixed=doc.MixPreview;audio.Position=TimeSpan.FromSeconds(mixed?time:from);audio.SpeedRatio=mixed?1:cut.Speed;audio.Volume=mixed?1:doc.Style.Volume;audio.Play();}}));clock.Start();}
        double elapsed=clock.Elapsed.TotalSeconds;if(elapsed>=remaining)break;if((n+1.0)/playbackFps<elapsed){n++;continue;}
-       var data=frame.LockBits(new D.Rectangle(0,0,dw,dh),Imaging.ImageLockMode.WriteOnly,Imaging.PixelFormat.Format32bppArgb);try{Marshal.Copy(bytes,0,data.Scan0,bytes.Length);}finally{frame.UnlockBits(data);}
-       double t=time+n/(double)playbackFps;if(t>=offset+cut.Length)break;var image=Compose(frame,doc,t,size,evaluator,wallpaper,cache);if(playbackTestDelay>0&&token.WaitHandle.WaitOne(playbackTestDelay))token.ThrowIfCancellationRequested();int wait=(int)(n*1000.0/playbackFps-clock.Elapsed.TotalMilliseconds);if(wait>0&&token.WaitHandle.WaitOne(wait))token.ThrowIfCancellationRequested();
-       double now=Math.Min(offset+cut.Length,time+clock.Elapsed.TotalSeconds);Window.Dispatcher.Invoke(new Action(()=>{if(!token.IsCancellationRequested){position=now;preview.Source=image;
-        Find<TextBlock>("Timecode").Text=UI.Time(now)+"  /  "+UI.Time(doc.Length);
+       double t=time+n/(double)playbackFps;if(t>=offset+cut.Length)break;cache.Render(graphics,frame.Image,doc,evaluator,t,size.Width,size.Height,wallpaper,output.Image);
+       graphics.Flush(D.Drawing2D.FlushIntention.Sync);if(playbackTestDelay>0&&token.WaitHandle.WaitOne(playbackTestDelay))token.ThrowIfCancellationRequested();int wait=(int)(n*1000.0/playbackFps-clock.Elapsed.TotalMilliseconds);if(wait>0&&token.WaitHandle.WaitOne(wait))token.ThrowIfCancellationRequested();
+       double now=Math.Min(offset+cut.Length,time+clock.Elapsed.TotalSeconds);Window.Dispatcher.Invoke(new Action(()=>{if(!token.IsCancellationRequested){position=now;
+        displayed.WritePixels(bounds,output.Bytes,size.Width*4,0);
+        if(preview.Source!=displayed)preview.Source=displayed;
+        clockLabel.Text=UI.Time(now)+durationLabel;
         DrawPlayhead();if(previewProbe!=null)previewProbe();}}));n++;
       }try{if(!p.HasExited)p.Kill();p.WaitForExit();}catch{}if(clock.IsRunning){int wait=(int)((remaining-clock.Elapsed.TotalSeconds)*1000);if(wait>0&&token.WaitHandle.WaitOne(wait))token.ThrowIfCancellationRequested();double end=Math.Min(doc.Length-.001,offset+cut.Length);Window.Dispatcher.Invoke(new Action(()=>{if(!token.IsCancellationRequested){audio.Pause();position=end;Update();DrawPlayhead();}}));}
      }offset+=cut.Length;

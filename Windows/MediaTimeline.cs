@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using DogSC.Windows;
 
 namespace DogSC.Replica {
@@ -92,7 +93,7 @@ namespace DogSC.Replica {
                 if(c==null)throw new InvalidDataException("片段为空。");
                 if(c.Asset!=null)c.Asset.Validate(true);
                 if(new[]{c.Start,c.End,c.Speed,c.Hold,c.Gain}.Any(n=>!Finite(n))||
-                   c.Start<0||c.End>AssetOf(c).Duration+(Version==2?.1:.001)||c.End<=c.Start||
+                   c.Start<0||c.End>AssetOf(c).Duration+(c.Asset==null?.1:.001)||c.End<=c.Start||
                    c.Speed<.5||c.Speed>2||c.Gain<0||c.Gain>2||c.Hold<0||c.Hold>3600)
                     throw new InvalidDataException("片段时间、速度或音量无效。");
             }
@@ -149,17 +150,46 @@ namespace DogSC.Replica {
     }
 
     static class MediaDecode {
-        internal static string Fit(int w,int h) {
+        internal static string Fit(int w,int h,string format="") {
             return "scale="+w+":"+h+":force_original_aspect_ratio=decrease:flags=lanczos,"+
-                   "pad="+w+":"+h+":(ow-iw)/2:(oh-ih)/2:black,setsar=1";
+                   (format.Length==0?"":"format="+format+",")+"pad="+w+":"+h+":(ow-iw)/2:(oh-ih)/2:black,setsar=1";
         }
-        internal static string Pipe(EditDocument doc,Cut cut,double from,int fps,int width,int height,int frames){
-            var asset=doc.AssetOf(cut);
+        static string PerCut(Cut cut,double from,int fps,int width,int height,int frames,string format=""){
             string filter=cut.Hold>0
                 ?"loop=loop=-1:size=1:start=0,setpts=N/("+fps+"*TB),fps="+fps
                 :"trim=duration="+Media.N(cut.End-from)+",setpts=(PTS-STARTPTS)/"+Media.N(cut.Speed)+",tpad=stop_mode=clone:stop_duration=1,fps="+fps;
+            return filter+",trim=end_frame="+frames+","+Fit(width,height,format);
+        }
+        internal static string Pipe(EditDocument doc,Cut cut,double from,int fps,int width,int height,int frames){
+            var asset=doc.AssetOf(cut);
             return "-v error -threads 2 -ss "+Media.N(from)+" -i "+Media.Q(asset.Path)+
-                " -an -vf "+filter+","+Fit(width,height)+" -frames:v "+frames+" -pix_fmt bgra -f rawvideo pipe:1";
+                " -an -vf "+PerCut(cut,from,fps,width,height,frames)+" -frames:v "+frames+" -pix_fmt bgra -f rawvideo pipe:1";
+        }
+
+        // Bound decoder buffers and command-line length. Larger projects stay
+        // on the streaming single-reader path. The filter file never contains
+        // user-supplied paths. Frame rounding is cumulative, never per clip.
+        internal static bool CanBatch(EditDocument doc){
+            return doc.Cuts.Count>1&&doc.Cuts.Count<=8&&doc.Cuts.Sum(c=>{
+                var a=doc.AssetOf(c);return (long)a.Width*a.Height;
+            })<=12582912&&doc.Cuts.Sum(c=>doc.AssetOf(c).Path.Length)<12000;
+        }
+        internal static string Batch(EditDocument doc,int fps,int w,int h,bool plate,ref int next,out string extra){
+            var args=new StringBuilder();var graph=new StringBuilder();var pads=new StringBuilder();
+            double elapsed=0;int frames=0,n=0;
+            foreach(var c in doc.Cuts){
+                elapsed+=c.Length;
+                int end=checked((int)Math.Ceiling(elapsed*fps-1e-7));
+                if(end<=frames)continue;
+                var asset=doc.AssetOf(c);
+                args.Append(" -threads 1 -ss "+Media.N(c.Start)+" -i "+Media.Q(asset.Path));
+                string pad="[piece"+(n++)+"]";
+                string filter=PerCut(c,c.Start,fps,w,h,end-frames,plate?"rgb24":"yuv420p");
+                graph.Append("["+(next++)+":v:0]"+filter+",setpts=N/("+fps+"*TB)"+pad+";\n");
+                pads.Append(pad);frames=end;
+            }
+            extra=args.ToString();
+            return graph.Append(pads).Append("concat=n="+n+":v=1:a=0,settb=1/"+fps+",setpts=N,").ToString();
         }
     }
 }

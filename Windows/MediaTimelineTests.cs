@@ -99,6 +99,15 @@ namespace DogSC.Replica {
                 d.Style.Frame="none";d.Style.Padding=d.Style.Shadow=d.Style.Radius=0;
                 var old=d.Serialize();
                 Assert(EditDocument.Deserialize(old).Version==2,"Legacy version");
+                var legacy=EditDocument.Deserialize(old);
+                legacy.Cuts[0].End=legacy.Duration+.02;
+                legacy.Validate();legacy.Level=true;
+                EditDocument.Deserialize(legacy.Serialize()).Validate();
+                var shortened=EditDocument.Deserialize(old);
+                var separated=shortened.Detach(0);
+                shortened.Cuts[0].End=.4;separated.In=.55;separated.End=.95;
+                string shifted=Export(shortened,root,"shifted.m4a");
+                Assert(Tone(shifted,.1,440)>900,"Detached stem after trimming primary");
                 var b=ClipAsset.From(StudioMedia.Import(blue));
                 var g=ClipAsset.From(StudioMedia.Import(green));
                 d.Markers.Add(new RecordingMarker{Number=1,SourceTime=.5});
@@ -121,6 +130,12 @@ namespace DogSC.Replica {
                 ProjectFolder.Save(restored,project);
                 Assert(restored.Version==3&&!File.ReadAllText(project).Contains(root)&&
                     Directory.GetFiles(moved,"*.mp4").Length==3&&restored.Cuts[3].Asset.Path==restored.Lanes[0].Asset.Path,"Portable asset deduplication");
+                var flat=restored.RenderSnapshot();flat.Lanes.Clear();
+                flat.Style.Frame="window";flat.Style.Padding=30;flat.Style.Radius=10;
+                string montage=Export(flat,root,"montage.mp4");
+                Assert(Math.Abs(RecordingTake.VideoSeconds(montage)-3)<.005&&Math.Abs(StudioMedia.Import(montage).FrameRate-30)<.005&&
+                    Pixel(montage,.75).R>190&&Pixel(montage,1.75).B>190&&Pixel(montage,2.1).G>150&&
+                    Tone(montage,.68,440)<30&&Tone(montage,1.68,880)>900,"Batched montage bounds, plate and sound");
                 string video=Export(restored,root,"multi.mp4");var result=StudioMedia.Import(video);
                 Assert(result.Audio&&Math.Abs(result.Duration-3)<.06,"Composition duration");
                 Assert(Pixel(video,.65).R>200&&Pixel(video,1.7).B>200&&Pixel(video,1.7,25).B<30,"Cut order / portrait padding");
@@ -145,7 +160,7 @@ namespace DogSC.Replica {
                     Assert(format=="pcm_s16le,16000,1"&&Tone(speech,.7,880)>300,"Edited local recognition PCM");
                 }
                 TestStems(root,red);Beauty(root,red);TestMotion(root,red);
-                File.WriteAllText(log,"PASS: offline HTML motion, dynamic background, push, bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
+                File.WriteAllText(log,"PASS: legacy v2 upgrade, detached stem beyond primary trim, offline HTML motion, dynamic background, push, bilingual SRT, mixed 16 kHz mono PCM, beauty, camera crop mask, multiple sources, aspect fit, timed video mask, frame hold, source markers, detached gain, ducking, normalization, pause-joined mic/system isolation, portable deduplication.\nElapsed="+Media.N(watch.Elapsed.TotalSeconds)+"s\nArtifacts: "+root);
             }catch(Exception ex){Environment.ExitCode=1;File.WriteAllText(log,"FAIL\n"+ex+"\nArtifacts: "+root);}
         }
     }

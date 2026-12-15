@@ -47,9 +47,9 @@ namespace DogSC.Replica {
         }
         public AudioTimeline(EditDocument doc,int first,int nextInput) {
             next=nextInput;
-            // The static single-cut decoder may have already sought into the file.
+            // The static single-cut decoder is limited by both -ss and -t. A detached track can extend past that cut.
             var single=doc.Cuts.Count==1?doc.Cuts[0]:null;
-            if(single==null||single.Start==0&&single.Hold==0)
+            if(single==null||(single.Start==0&&single.Hold==0&&single.End>=doc.AssetOf(single).Duration))
                 ids[primary(doc,single)]=first;
             var cuts=new List<string>();var mic=new List<string>();
             double offset=0;
