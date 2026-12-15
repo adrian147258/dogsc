@@ -1,0 +1,188 @@
+{
+  "environment": "Debian 13 Linux amd64 | 2 CPU quota AMD EPYC 9V74 | mono 6.12 | FFmpeg 7.1.5 | libx264 veryfast CRF18 yuv420p AAC | batch sequential not interleaved",
+  "procedure": "Windows/bin/DogSC.Windows.exe followed by flags. First run warm-up for --repeat. Compare decoded last videos against each other, not a lossless reference. No native results.",
+  "before": "5fb985b816ecaef5f6a3a4622ef65144dbb77b92",
+  "after": "f089e5ee7441ed16cf8ef4229fe480f787eaf2ec",
+  "montage": {
+    "before": {
+      "flags": "--export-performance-test --montage --repeat",
+      "inputs": {
+        "source.mp4": "3e4489ab2b254a4bd8db5fbe4b79e29c1f4437ba6cb0461d4ed55117c3d315f9",
+        "secondary.mp4": "2bfc49b9cc48c0a500ed9c963e808fb51037f587dd500ae1417597cb9fca987a"
+      },
+      "seconds": [
+        1.550776,
+        1.254961,
+        1.308111,
+        1.322716,
+        1.549616
+      ],
+      "median_excluding_warmup": 1.3154135,
+      "bytes": 540893,
+      "sha256": "eb2bc7a427a53e88594f726d522c9eca71b4fabbd2b0014062203d5771499b67",
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        {
+          "codec_name": "aac",
+          "avg_frame_rate": "0/0",
+          "duration": "3.000000",
+          "nb_frames": "142"
+        }
+      ],
+      "unique_hashes": 1
+    },
+    "after": {
+      "flags": "--export-performance-test --montage --repeat",
+      "inputs": {
+        "source.mp4": "3e4489ab2b254a4bd8db5fbe4b79e29c1f4437ba6cb0461d4ed55117c3d315f9",
+        "secondary.mp4": "2bfc49b9cc48c0a500ed9c963e808fb51037f587dd500ae1417597cb9fca987a"
+      },
+      "seconds": [
+        1.103374,
+        0.910994,
+        0.923097,
+        0.896803,
+        1.082191
+      ],
+      "median_excluding_warmup": 0.9170455,
+      "bytes": 568231,
+      "sha256": "141e8478ca51d1b7adf9e05166db16089b0f6a5326be1aaed998d0034b22293a",
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        {
+          "codec_name": "aac",
+          "avg_frame_rate": "0/0",
+          "duration": "3.000000",
+          "nb_frames": "142"
+        }
+      ],
+      "unique_hashes": 1
+    },
+    "elapsed_change_percent": -30.28,
+    "ssim": "0.996681",
+    "psnr": "45.321705"
+  },
+  "layers": {
+    "before": {
+      "flags": "--export-performance-test --layers --repeat",
+      "inputs": {
+        "source.mp4": "3e4489ab2b254a4bd8db5fbe4b79e29c1f4437ba6cb0461d4ed55117c3d315f9",
+        "secondary.mp4": "2bfc49b9cc48c0a500ed9c963e808fb51037f587dd500ae1417597cb9fca987a"
+      },
+      "seconds": [
+        2.172297,
+        1.98977,
+        2.411914,
+        2.138907,
+        1.815457
+      ],
+      "median_excluding_warmup": 2.0643385,
+      "bytes": 508459,
+      "sha256": "cb9356e50b1020d0dcb02c2483686524d670cf404af3ea6e6b736d79ebe0aa69",
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        {
+          "codec_name": "aac",
+          "avg_frame_rate": "0/0",
+          "duration": "3.000000",
+          "nb_frames": "142"
+        }
+      ],
+      "unique_hashes": 1
+    },
+    "after": {
+      "flags": "--export-performance-test --layers --repeat",
+      "inputs": {
+        "source.mp4": "3e4489ab2b254a4bd8db5fbe4b79e29c1f4437ba6cb0461d4ed55117c3d315f9",
+        "secondary.mp4": "2bfc49b9cc48c0a500ed9c963e808fb51037f587dd500ae1417597cb9fca987a"
+      },
+      "seconds": [
+        2.242902,
+        1.737334,
+        1.704231,
+        1.766051,
+        1.77918
+      ],
+      "median_excluding_warmup": 1.7516924999999999,
+      "bytes": 508459,
+      "sha256": "cb9356e50b1020d0dcb02c2483686524d670cf404af3ea6e6b736d79ebe0aa69",
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "pix_fmt": "yuv420p",
+          "avg_frame_rate": "30/1",
+          "duration": "3.000000",
+          "nb_frames": "90"
+        },
+        {
+          "codec_name": "aac",
+          "avg_frame_rate": "0/0",
+          "duration": "3.000000",
+          "nb_frames": "142"
+        }
+      ],
+      "unique_hashes": 1
+    },
+    "elapsed_change_percent": -15.15,
+    "ssim": "1.000000",
+    "psnr": "inf"
+  },
+  "single_1080p60_layers_after": {
+    "flags": "--export-performance-test --1080p --60fps --layers",
+    "inputs": {
+      "source.mp4": "b8367d494930018ca21ea99c669e5088e319983d2ba30067fbf99c0bb10dec0d",
+      "secondary.mp4": "85781f9f9557fed6aafe22502d0f3eaeb9cc9b382193916d02c172abf25e062d"
+    },
+    "seconds": [
+      4.645038
+    ],
+    "median_excluding_warmup": null,
+    "bytes": 1131316,
+    "sha256": "167449691031d781c300721afa5c4cdc0afcdc1d1f91977f1f1a6fa9f03cfe26",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 1920,
+        "height": 1080,
+        "pix_fmt": "yuv420p",
+        "avg_frame_rate": "60/1",
+        "duration": "3.000000",
+        "nb_frames": "180"
+      },
+      {
+        "codec_name": "aac",
+        "avg_frame_rate": "0/0",
+        "duration": "3.000000",
+        "nb_frames": "142"
+      }
+    ],
+    "unique_hashes": 1
+  },
+  "checks": "After f089e5e, inserted 880 Hz and primary tail 440 Hz checked on every output. All five complete file hashes identical per scene."
+}

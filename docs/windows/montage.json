@@ -218,5 +218,6 @@
       }
     ],
     "unique_hashes": 1
-  }
+  },
+  "warning": "Superseded by montage-fixed.json. The last layers run lost the primary tone at ~2.66s although stream duration was 3s. Do not count it as a pass."
 }
