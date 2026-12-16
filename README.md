@@ -6,19 +6,19 @@
 
 面向 Windows 的录屏与轻量编辑工具：录制屏幕、整理时间线，让鼠标跟随、自动缩放和背景设计一起参与成片。
 
-**[下载 Windows 体验版](https://github.com/adrian147258/dogsc/releases/tag/v0.1.0-windows-beta.3)** · [全部 Releases](https://github.com/adrian147258/dogsc/releases) · [反馈问题](https://github.com/adrian147258/dogsc/issues) · [DogSC 原作](https://github.com/laogou717/dogsc)
+**[下载 Windows 体验版](https://github.com/adrian147258/dogsc/releases/tag/v0.1.0-windows-beta.4)** · [全部 Releases](https://github.com/adrian147258/dogsc/releases) · [反馈问题](https://github.com/adrian147258/dogsc/issues) · [DogSC 原作](https://github.com/laogou717/dogsc)
 
 ![Windows 编辑器：中央预览、右侧布局设置和时间线](docs/windows/editor.png)
 
 ## Windows 对标开发分支
 
-本分支新增系统声音和相机录制、提词与标记、多素材和独立音视频轨、定格、收藏库、裁切与聚焦、相机美颜、字幕与文字动效、效果复制、可移动工程、预览质量档位和 MP4／M4A 导出。详见[操作和构建](Windows/README.md)及[两版原作对照、验证证据和待办](docs/windows/parity.md)。尚未完成 Mac 与 Windows 实机配对验证，90% 是验收目标。上面的下载链接及下方截图和历史实测对应已发布版本，均不含本分支新增内容。
+本分支新增系统声音和相机录制、提词与标记、多素材和独立音视频轨、定格、收藏库、裁切与聚焦、相机美颜、字幕与文字动效、效果复制、可移动工程、预览质量档位和 MP4／M4A 导出。详见[操作和构建](Windows/README.md)及[两版原作对照、验证证据和待办](docs/windows/parity.md)。尚未完成 Mac 与 Windows 实机配对验证，90% 是验收目标。下方历史截图和实测对应 Beta 3。[查看 Beta 4 的变化及升级注意事项](.github/release-notes/v0.1.0-windows-beta.4.md)。
 
 ## 下载与启动
 
-Windows Beta 3 提供安装程序、应用内检查更新，并改进播放速度、导出和鼠标跟随。安装版的新录屏保存在“文档/DogSC/recordings”；原 ZIP 版目录和录屏不自动移动，请继续保留原视频和项目，避免项目的素材路径失效。
+Windows Beta 4 提供安装程序、应用内检查更新，并改进播放速度、导出和鼠标跟随。安装版的新录屏保存在“文档/DogSC/recordings”；原 ZIP 版目录和录屏不自动移动，请继续保留原视频和项目，避免项目的素材路径失效。
 
-1. 打开 [Release 下载页](https://github.com/adrian147258/dogsc/releases/tag/v0.1.0-windows-beta.3)，下载 **`dogsc-v0.1.0-windows-beta.3-setup-x64.exe`**。
+1. 打开 [Release 下载页](https://github.com/adrian147258/dogsc/releases/tag/v0.1.0-windows-beta.4)，下载 **`dogsc-v0.1.0-windows-beta.4-setup-x64.exe`**。
 2. 运行安装程序，完成安装后从开始菜单打开 dogsc。
 
 也可下载 `win-x64.zip` 便携版：完整解压到可写文件夹后运行 `Windows/bin/DogSC.Windows.exe` 或 `Start-DogSC.cmd`，保留整个文件夹结构。安装版启动时会检查更新，也可通过左上角项目菜单手动检查。已有 Beta 1／2 用户需要先手动下载安装新版，之后才能使用应用内升级。
